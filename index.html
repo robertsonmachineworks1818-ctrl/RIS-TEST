@@ -108,6 +108,7 @@ body.hide-pricing .pricing-col{display:none!important}
 <button class="tabbtn" data-tab="shopSupplyTab">Shop Supplies / Consumables</button>
 <button class="tabbtn" data-tab="electricalTab">Electrical</button>
 <button class="tabbtn" data-tab="unitsTab">Unit Information</button>
+<!-- HF TAB START --><button class="tabbtn" data-tab="hoseFabTab">Hose Fab</button><!-- HF TAB END -->
 <button class="tabbtn" data-tab="wikiTab">Instructions & Guidance</button>
 <button class="tabbtn" data-tab="remindersTab">Reminders</button>
 <button class="tabbtn" data-tab="ordersTab">Orders</button>
@@ -239,6 +240,19 @@ body.hide-pricing .pricing-col{display:none!important}
 </section>
 
 <section id="wikiTab" class="tab"><div class="notice">Searchable shop wiki for videos, PDFs, and written assembly guidance.</div><div class="grid2"><div class="card"><div class="row"><h2 style="margin-right:auto">Search Instructions</h2><button class="primary" id="newWikiBtn">+ New Instruction</button></div><input id="wikiSearch" class="bigscan" placeholder="Search instructions…"><div id="wikiList" style="margin-top:10px"></div></div><div class="card"><h2>Instruction</h2><div id="wikiDetail" class="muted">Choose an instruction.</div></div></div></section>
+<!-- HF HTML START -->
+<!-- HOSE FAB ADDITION: no existing tab content is replaced. -->
+<section id="hoseFabTab" class="tab">
+ <div class="notice">Hose packages are a planning PDF only. Creating a PDF does not place purchase orders, receive stock, or consume inventory.</div>
+ <div class="toolbar"><input id="hfSearch" placeholder="Search hose ID, description or material…" size="35"><button id="hfAdd" class="primary">+ Add Hose Assembly</button><button id="hfUnits">Hose Purchase Units</button><button id="hfRefresh">Refresh</button><label style="flex-direction:row;align-items:center"><input id="hfShowArchived" type="checkbox"> Show archived</label><label>Packages<input id="hfPackages" type="number" min="1" max="9999" step="1" value="1" style="width:100px"></label><button id="hfPackage" class="primary">Order Hose Package / PDF</button></div>
+ <p id="hfStatus" class="muted" role="status" aria-live="polite">Open Hose Fab to load assemblies.</p>
+ <div class="tablewrap"><table><thead><tr><th>Hose ID</th><th>Description</th><th>Hose Spec</th><th>Cut Length (in)</th><th>Finished Length (in)</th><th># Per Unit</th><th>Hose Material</th><th>End A</th><th>End B</th><th>Setup</th><th></th></tr></thead><tbody id="hfBody"></tbody></table></div>
+</section>
+<dialog id="hfEditDlg"><h2 id="hfEditTitle">Hose Assembly</h2><div class="grid2"><label>Hose ID<input id="hfCode" maxlength="60"></label><label># Per Unit (leave blank if unknown)<input id="hfPerUnit" type="number" min="1" max="9999" step="1"></label><label>Description<input id="hfDescription" maxlength="500"></label><label>Hose spec / size<input id="hfSpec" maxlength="200"></label><label>Cut length in inches (e.g. 50 1/2)<input id="hfCut"></label><label>Finished length in inches (optional)<input id="hfFinished"></label></div><label style="flex-direction:row;align-items:center"><input id="hfCutConfirmed" type="checkbox"> I have confirmed the cut length against the source.</label><p class="muted" id="hfSource"></p><label>Hose material — existing inventory part<input id="hfMaterial" list="hfPartOptions" placeholder="Search by part number or description"></label><label>End A — existing inventory part<input id="hfEndA" list="hfPartOptions" placeholder="Search by part number or description"></label><label>End B — existing inventory part<input id="hfEndB" list="hfPartOptions" placeholder="Search by part number or description"></label><p class="muted">Select an existing part from the list. To create a part, use the existing Parts Inventory → Add Part workflow, then refresh Hose Fab. Leave unknown links blank.</p><datalist id="hfPartOptions"></datalist><label>Notes / uncertainties<textarea id="hfNotes" rows="4" maxlength="4000"></textarea></label><div class="row" style="justify-content:flex-end;margin-top:15px"><button id="hfArchive" class="warn">Archive</button><button id="hfCancelEdit">Cancel</button><button id="hfSave" class="primary">Save Hose Assembly</button></div><p id="hfEditError" role="alert" style="color:#9b2226"></p></dialog>
+<dialog id="hfPartDlg"><h2>Linked Inventory Part</h2><div id="hfPartDetail"></div><div class="row" style="justify-content:flex-end"><button id="hfClosePart">Close</button></div></dialog>
+<dialog id="hfUnitDlg"><h2>Hose Purchase Units</h2><p class="muted">Define how much hose comes in one purchasable unit. Example: foot = 12 inches; 50-foot roll = 600 inches. Ris consolidates all cut lengths for a material before rounding up. This does not change the part's inventory unit.</p><label>Hose material<input id="hfUnitPart" list="hfPartOptions" placeholder="Select existing material part"></label><label>Purchasable unit label<input id="hfUnitLabel" placeholder="foot, 50-foot roll, etc." maxlength="120"></label><label>Inches per purchasable unit<input id="hfUnitInches" placeholder="12 or 600"></label><div class="row" style="justify-content:flex-end;margin-top:15px"><button id="hfUnitCancel">Cancel</button><button id="hfUnitSave" class="primary">Save Purchase Unit</button></div><p id="hfUnitError" role="alert" style="color:#9b2226"></p></dialog>
+
+<!-- HF HTML END -->
 </main>
 </div>
 
@@ -1241,6 +1255,117 @@ $('saveReminderBtn').onclick=async()=>{let title=$('reminderTitle').value.trim()
 
 function renderAll(){renderParts();renderHardware();renderShopSupplies();renderElectrical();renderUnits();renderTasks();renderTests();renderWiki();renderReminders();renderMiscExpenses();if(currentUnit){currentUnit=units.find(x=>x.id===currentUnit.id);if(currentUnit)selectUnit(currentUnit)}}
 document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabbtn').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='ordersTab')loadOrderHistory()});
+/* HF JS START */
+/* Pure Hose Fab calculations; inches stored as exact millionths. */
+const hfMath = (() => {
+ const SCALE=1000000n;
+ function length(value, optional=false){
+  let s=String(value??'').trim().replace(/[″"]/g,'').trim();
+  if(!s){if(optional)return null;throw Error('Enter a length in inches.');}
+  let n;const fraction=s.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
+  if(fraction){const whole=BigInt(fraction[1]||0),a=BigInt(fraction[2]),b=BigInt(fraction[3]);if(!b||a>=b)throw Error('Use a proper fraction, such as 50 1/2.');if((a*SCALE)%b)throw Error('Length must be exact to six decimal places.');n=whole*SCALE+a*SCALE/b;}
+  else {if(!/^\d+(?:\.\d{1,6})?$/.test(s))throw Error('Use inches, a decimal, or a mixed fraction such as 50 1/2.');const [a,b='']=s.split('.');n=BigInt(a)*SCALE+BigInt(b.padEnd(6,'0'));}
+  if(n<=0n||n>=100000000n*SCALE)throw Error('Length must be positive and below 100,000,000 inches.');return n;
+ }
+ function decimal(n){if(n===null)return '';const whole=n/SCALE,frac=(n%SCALE).toString().padStart(6,'0').replace(/0+$/,'');return whole.toString()+(frac?'.'+frac:'');}
+ function integer(value,label){const s=String(value??'').trim();if(!/^[1-9]\d{0,3}$/.test(s))throw Error(label+' must be a whole number from 1 to 9999.');return Number(s);}
+ function plan(assemblies,packages,parts,settings){
+  const n=integer(packages,'Packages'),byId=new Map(parts.map(p=>[p.id,p])),cfg=new Map(settings.map(s=>[s.part_id,s]));
+  const warnings=[],materials=new Map(),fittings=new Map(),detail=[];
+  const addWarning=(code,s)=>warnings.push(code+': '+s);
+  for(const a of assemblies.filter(a=>a.active!==false)){
+   const rowWarnings=[];let count=null,cut=null;
+   try{count=integer(a.quantity_per_unit,'# Per Unit')*n;}catch{rowWarnings.push('# Per Unit not confirmed');}
+   try{cut=length(a.cut_length_inches);}catch{rowWarnings.push('cut length missing or invalid');}
+   if(!a.cut_length_confirmed)rowWarnings.push('cut length transcription not confirmed');
+   const linked={};for(const [key,label]of [['hose_part_id','hose material'],['end_a_part_id','End A'],['end_b_part_id','End B']]){
+    const p=byId.get(a[key]);if(!p)rowWarnings.push(label+' not linked');else if(p.active===false)rowWarnings.push(label+' part is inactive; relink to the current part');else linked[key]=p;
+   }
+   if(linked.hose_part_id&&cut!==null&&count!==null){const p=linked.hose_part_id;let item=materials.get(p.id);if(!item){item={part:p,total:0n,purchaseCount:null,purchaseLength:null,setting:cfg.get(p.id)||null};materials.set(p.id,item);}item.total+=cut*BigInt(count);}
+   if(count!==null)for(const key of ['end_a_part_id','end_b_part_id'])if(linked[key]){const p=linked[key],item=fittings.get(p.id)||{part:p,quantity:0};item.quantity+=count;fittings.set(p.id,item);}
+   for(const warning of rowWarnings)addWarning(a.hose_code,warning);
+   detail.push({assembly:a,count,cut,linked,warnings:rowWarnings});
+  }
+  for(const item of materials.values()){
+   try{const unit=length(item.setting?.inches_per_purchase_unit);if(!String(item.setting?.purchase_unit_label||'').trim())throw Error('Missing purchase-unit label');item.purchaseCount=(item.total+unit-1n)/unit;item.purchaseLength=item.purchaseCount*unit;}
+   catch{addWarning(item.part.part_number,'purchasable length/unit not configured');}
+   if(fittings.has(item.part.id))addWarning(item.part.part_number,'used as both bulk hose and fitting; verify part links');
+  }
+  if(!detail.length)warnings.push('No active hose assemblies.');
+  const sort=(a,b)=>a.part.part_number.localeCompare(b.part.part_number);
+  return {packages:n,detail,materials:[...materials.values()].sort(sort),fittings:[...fittings.values()].sort(sort),warnings,ready:warnings.length===0};
+ }
+ return {length,decimal,integer,plan};
+})();
+
+// HOSE FAB ADDITION — isolated state and handlers. Existing handlers stay unchanged.
+(()=>{
+ const H=id=>document.getElementById(id);
+ let assemblies=[],catalog=[],supplierRows=[],balances=[],unitSettings=[],editing=null,editingUnit=null,loaded=false,loading=false,dirty=false;
+ const fields=['hfCode','hfPerUnit','hfDescription','hfSpec','hfCut','hfFinished','hfCutConfirmed','hfMaterial','hfEndA','hfEndB','hfNotes'];
+ const text=s=>String(s??'').trim(),partLabel=p=>p.part_number+' — '+p.description;
+ const safeUrl=s=>{try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)?u.href:null;}catch{return null;}};
+ function setStatus(s){H('hfStatus').textContent=s;}
+ function selectedPart(value,required=false){const v=text(value);if(!v){if(required)throw Error('Choose an existing inventory part.');return null;}const matches=catalog.filter(p=>p.active!==false&&(partLabel(p)===v||p.part_number===v));if(matches.length!==1)throw Error('Choose one exact part from the list: '+v);return matches[0].id;}
+ function partButton(id){const p=catalog.find(p=>p.id===id);return p?`<button type="button" class="small" data-hfpart="${esc(id)}">${esc(p.part_number)}${p.active===false?' (inactive)':''}</button>`:'<span class="muted">Not linked</span>';}
+ async function pageAll(table,select,order){let all=[];for(let offset=0;;offset+=500){const r=await sb.from(table).select(select).order(order).order(order==='part_id'?'part_id':'id').range(offset,offset+499);if(r.error)throw r.error;all.push(...r.data);if(r.data.length<500)return all;}}
+ async function load(){if(loading)return;loading=true;setStatus('Loading Hose Fab…');try{
+  const [a,p,v,b,u]=await Promise.all([
+   pageAll('hose_assemblies','*','sort_order'),
+   pageAll('parts','id,part_number,description,active,unit_of_measure,product_url,manufacturer_part_number','id'),
+   pageAll('part_vendors','id,part_id,vendor_part_number,purchase_url,supplier_rank,active,vendors(name)','id'),
+   pageAll('part_supply_status','part_id,quantity_on_hand,quantity_on_order','part_id'),
+   pageAll('hose_material_settings','*','part_id')]);
+  assemblies=a.sort((x,y)=>x.sort_order-y.sort_order||x.hose_code.localeCompare(y.hose_code));catalog=p;supplierRows=v;balances=b;unitSettings=u;loaded=true;
+  H('hfPartOptions').innerHTML=catalog.filter(p=>p.active!==false).map(p=>`<option value="${esc(partLabel(p))}"></option>`).join('');render();
+ }catch(e){loaded=false;H('hfBody').innerHTML='';setStatus('Hose Fab could not load. If not installed yet, apply its additive SQL first. Existing RIS tabs are unaffected. '+(e.message||e));}finally{loading=false;}}
+ function render(){let query=H('hfSearch').value.toLowerCase(),archived=H('hfShowArchived').checked,shown=assemblies.filter(a=>(archived||a.active)&&[a.hose_code,a.description,a.hose_spec,a.notes].join(' ').toLowerCase().includes(query));
+  H('hfBody').innerHTML=shown.map(a=>{const plan=hfMath.plan([a],1,catalog,unitSettings),issue=plan.warnings.length;return `<tr><td><b>${esc(a.hose_code)}</b>${a.active?'':'<br>Archived'}</td><td>${esc(a.description)}</td><td>${esc(a.hose_spec)}</td><td>${a.cut_length_inches==null?'Unknown':esc(a.cut_length_inches)}${a.cut_length_confirmed?'':'<br><span class="muted">Unconfirmed</span>'}</td><td>${a.finished_length_inches==null?'—':esc(a.finished_length_inches)}</td><td>${a.quantity_per_unit??'Unknown'}</td><td>${partButton(a.hose_part_id)}</td><td>${partButton(a.end_a_part_id)}</td><td>${partButton(a.end_b_part_id)}</td><td>${a.active?(issue?'<span class="tag" style="background:var(--yellow)">Needs setup</span>':'<span class="tag" style="background:var(--green)">Ready</span>'):'Archived'}</td><td><button type="button" class="small" data-hfedit="${esc(a.id)}">Edit</button></td></tr>`;}).join('');
+  H('hfBody').querySelectorAll('[data-hfedit]').forEach(b=>b.onclick=()=>openEdit(assemblies.find(a=>a.id===b.dataset.hfedit)));
+  H('hfBody').querySelectorAll('[data-hfpart]').forEach(b=>b.onclick=()=>showPart(b.dataset.hfpart));
+  const active=assemblies.filter(a=>a.active);setStatus(`${shown.length} shown · ${active.length} active assemblies. Unknown quantities, lengths and part links must be resolved before a complete order PDF.`);
+ }
+ function openEdit(a=null){if(!loaded)return setStatus('Load Hose Fab before editing.');editing=a;dirty=false;H('hfEditTitle').textContent=a?'Edit Hose Assembly '+a.hose_code:'Add Hose Assembly';
+  const values={hfCode:a?.hose_code||'',hfPerUnit:a?.quantity_per_unit??'',hfDescription:a?.description||'',hfSpec:a?.hose_spec||'',hfCut:a?.cut_length_inches??'',hfFinished:a?.finished_length_inches??'',hfNotes:a?.notes||''};
+  Object.entries(values).forEach(([id,v])=>H(id).value=v);H('hfCutConfirmed').checked=!!a?.cut_length_confirmed;
+  for(const [id,key]of [['hfMaterial','hose_part_id'],['hfEndA','end_a_part_id'],['hfEndB','end_b_part_id']]){const p=catalog.find(p=>p.id===a?.[key]);H(id).value=p?partLabel(p):'';}
+  H('hfSource').textContent=a?.cut_length_source?'Original transcription: '+a.cut_length_source:'';H('hfArchive').hidden=!a;H('hfArchive').textContent=a?.active?'Archive':'Restore';H('hfEditError').textContent='';H('hfEditDlg').showModal();}
+ function closeEdit(){if(!dirty||confirm('Discard unsaved Hose Fab changes?'))H('hfEditDlg').close();}
+ fields.forEach(id=>H(id).addEventListener('input',()=>{dirty=true;if(id==='hfCut')H('hfCutConfirmed').checked=false;}));
+ H('hfCancelEdit').onclick=closeEdit;H('hfEditDlg').addEventListener('cancel',e=>{e.preventDefault();closeEdit();});
+ H('hfEditDlg').addEventListener('click',e=>{if(e.target===H('hfEditDlg')){const r=H('hfEditDlg').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeEdit();}});
+ async function updateAssembly(payload){let query=editing?sb.from('hose_assemblies').update(payload).eq('id',editing.id).eq('updated_at',editing.updated_at):sb.from('hose_assemblies').insert(payload);const r=await query.select('id');if(r.error)throw r.error;if(!r.data?.length)throw Error('Another user changed this assembly. Close, refresh and reopen it before saving.');}
+ H('hfSave').onclick=async()=>{const button=H('hfSave');if(button.disabled)return;button.disabled=true;H('hfEditError').textContent='';try{
+  const code=text(H('hfCode').value),description=text(H('hfDescription').value);if(!code||!description)throw Error('Hose ID and description are required.');
+  const cut=hfMath.length(H('hfCut').value,true),finished=hfMath.length(H('hfFinished').value,true);
+  if(H('hfCutConfirmed').checked&&cut===null)throw Error('Enter a cut length before confirming it.');
+  await updateAssembly({hose_code:code,description,hose_spec:text(H('hfSpec').value)||null,quantity_per_unit:text(H('hfPerUnit').value)?hfMath.integer(H('hfPerUnit').value,'# Per Unit'):null,cut_length_inches:cut===null?null:hfMath.decimal(cut),finished_length_inches:finished===null?null:hfMath.decimal(finished),cut_length_confirmed:H('hfCutConfirmed').checked,hose_part_id:selectedPart(H('hfMaterial').value),end_a_part_id:selectedPart(H('hfEndA').value),end_b_part_id:selectedPart(H('hfEndB').value),notes:text(H('hfNotes').value)||null,...(!editing?{sort_order:Math.max(0,...assemblies.map(a=>a.sort_order))+10,active:true}:{})});
+  dirty=false;H('hfEditDlg').close();await load();
+ }catch(e){H('hfEditError').textContent=e.message||String(e);}finally{button.disabled=false;}};
+ H('hfArchive').onclick=async()=>{if(!editing)return;const action=editing.active?'archive':'restore';if(!confirm(`${action==='archive'?'Archive':'Restore'} this assembly? Unsaved edits will be discarded.`))return;H('hfArchive').disabled=true;try{await updateAssembly({active:!editing.active});dirty=false;H('hfEditDlg').close();await load();}catch(e){H('hfEditError').textContent=e.message||String(e);}finally{H('hfArchive').disabled=false;}};
+ function showPart(id){const p=catalog.find(p=>p.id===id);if(!p)return;const balance=balances.find(b=>b.part_id===id),vendors=supplierRows.filter(v=>v.part_id===id&&v.active!==false).sort((a,b)=>(a.supplier_rank||99)-(b.supplier_rank||99));const links=vendors.map(v=>{const url=safeUrl(v.purchase_url);return `<li>${esc(v.vendors?.name||'Supplier')} · ${esc(v.vendor_part_number||'')} ${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Supplier page</a>`:''}</li>`;}).join('');const url=safeUrl(p.product_url);H('hfPartDetail').innerHTML=`<p><b>${esc(p.part_number)}</b><br>${esc(p.description)}</p>${p.active===false?'<p class="notice">This part is inactive. If it was merged, edit the hose link to the current destination part.</p>':''}<p>On hand: <b>${esc(balance?.quantity_on_hand??'Unknown')}</b> · On order: <b>${esc(balance?.quantity_on_order??'Unknown')}</b><br>Inventory unit: ${esc(p.unit_of_measure||'Not set')}</p>${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener">View Part</a></p>`:''}<ul>${links||'<li>No active suppliers linked.</li>'}</ul>`;H('hfPartDlg').showModal();}
+ H('hfClosePart').onclick=()=>H('hfPartDlg').close();
+ H('hfUnits').onclick=()=>{if(!loaded)return;editingUnit=null;H('hfUnitPart').value='';H('hfUnitLabel').value='';H('hfUnitInches').value='';H('hfUnitError').textContent='';H('hfUnitDlg').showModal();};
+ H('hfUnitPart').addEventListener('change',()=>{try{const id=selectedPart(H('hfUnitPart').value);editingUnit=unitSettings.find(s=>s.part_id===id)||null;H('hfUnitLabel').value=editingUnit?.purchase_unit_label||'';H('hfUnitInches').value=editingUnit?.inches_per_purchase_unit||'';H('hfUnitError').textContent='';}catch(e){H('hfUnitError').textContent=e.message;}});
+ H('hfUnitSave').onclick=async()=>{const b=H('hfUnitSave');if(b.disabled)return;b.disabled=true;try{const id=selectedPart(H('hfUnitPart').value,true),label=text(H('hfUnitLabel').value),inches=hfMath.decimal(hfMath.length(H('hfUnitInches').value));if(!label)throw Error('Purchasable unit label is required.');if(editingUnit&&editingUnit.part_id!==id)throw Error('Select the material again to load its current settings.');const payload={part_id:id,purchase_unit_label:label,inches_per_purchase_unit:inches};let q=editingUnit?sb.from('hose_material_settings').update(payload).eq('part_id',id).eq('updated_at',editingUnit.updated_at):sb.from('hose_material_settings').insert(payload);const r=await q.select('part_id');if(r.error)throw r.error;if(!r.data?.length)throw Error('Settings changed in another session. Re-select the material and retry.');H('hfUnitDlg').close();await load();}catch(e){H('hfUnitError').textContent=e.message||String(e);}finally{b.disabled=false;}};
+ H('hfUnitCancel').onclick=()=>H('hfUnitDlg').close();
+ function printable(s){return String(s??'').replace(/[—–]/g,'-').replace(/×/g,'x').replace(/→/g,'to').replace(/[^\x20-\x7e\n]/g,'?');}
+ function packagePdf(){if(!loaded)return setStatus('Load Hose Fab before generating a PDF.');let plan;try{plan=hfMath.plan(assemblies,H('hfPackages').value,catalog,unitSettings);}catch(e){return setStatus(e.message);}if(!plan.ready&&!confirm('Some package details are unresolved. Generate an INCOMPLETE planning PDF with explicit warnings? Do not use it to place an order.'))return;
+  const doc=new jsPDF();let y=18;const line=(s,size=10,url=null)=>{doc.setFontSize(size);const lines=doc.splitTextToSize(printable(s),180);for(const l of lines){if(y>277){doc.addPage();y=18;}if(url)doc.textWithLink(l,14,y,{url});else doc.text(l,14,y);y+=size*.46+2;}};
+  line('RIS - Hose Package Requirements',17);line(plan.ready?'REVIEW BEFORE ORDERING':'INCOMPLETE - DO NOT ORDER',13);line(`Packages: ${plan.packages} | Generated: ${new Date().toLocaleString()}`);line('Planning export only. No purchase order or inventory transaction created.');line('Assembly requirements',13);
+  for(const r of plan.detail){line(`${r.assembly.hose_code} - ${r.assembly.description}`);line(`Per unit: ${r.assembly.quantity_per_unit??'UNKNOWN'} | Assemblies: ${r.count??'UNKNOWN'} | Cut length: ${r.cut===null?'UNKNOWN':hfMath.decimal(r.cut)+' in'}`);line(`Hose: ${r.linked.hose_part_id?.part_number||'UNKNOWN'} | End A: ${r.linked.end_a_part_id?.part_number||'UNKNOWN'} | End B: ${r.linked.end_b_part_id?.part_number||'UNKNOWN'}`);if(r.warnings.length)line('CHECK: '+r.warnings.join('; '));}
+  line('Bulk hose - consolidated before rounding',13);
+  for(const m of plan.materials){line(`${m.part.part_number} - ${m.part.description}`);line(`Total cut length: ${hfMath.decimal(m.total)} in | Purchase: ${m.purchaseCount===null?'UNKNOWN - set purchase units':m.purchaseCount.toString()+' x '+m.setting.purchase_unit_label+' = '+hfMath.decimal(m.purchaseLength)+' in'}`);supplierLines(m.part.id);}
+  line('Fittings - combined by inventory part ID',13);for(const f of plan.fittings){line(`${f.part.part_number} - ${f.part.description} | Quantity: ${f.quantity}`);supplierLines(f.part.id);}
+  if(plan.warnings.length){line('Unresolved entries / incomplete totals',13);plan.warnings.forEach(w=>line(w));line('Totals include only known linked requirements. Missing or unconfirmed inputs prevent a complete order.');}
+  function supplierLines(id){const p=catalog.find(p=>p.id===id);const rows=supplierRows.filter(v=>v.part_id===id&&v.active!==false).sort((a,b)=>(a.supplier_rank||99)-(b.supplier_rank||99));if(!rows.length)line('Supplier: not linked');for(const v of rows){line(`Supplier: ${v.vendors?.name||'Unknown'} | Supplier part: ${v.vendor_part_number||'Not set'}`);const url=safeUrl(v.purchase_url)||safeUrl(p?.product_url);if(url){line('Link: '+url,9,url);}}}
+  doc.save(`RIS-Hose-Package-${plan.packages}-${new Date().toISOString().slice(0,10)}${plan.ready?'':'-INCOMPLETE'}.pdf`);
+ }
+ H('hfPackage').onclick=packagePdf;H('hfAdd').onclick=()=>openEdit();H('hfRefresh').onclick=load;H('hfSearch').oninput=render;H('hfShowArchived').onchange=render;
+ document.querySelector('[data-tab="hoseFabTab"]').addEventListener('click',load);
+})();
+
+/* HF JS END */
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
 </script>
 </body>
