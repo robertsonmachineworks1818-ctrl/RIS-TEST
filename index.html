@@ -137,7 +137,7 @@ body.hide-pricing .pricing-col{display:none!important}
 <label><input id="hwFiltRed" type="checkbox" checked> <i style="display:inline-block;width:12px;height:12px;background:var(--red);border:1px solid #bbb;border-radius:3px;vertical-align:-2px"></i> No stock / insufficient incoming</label>
 <button class="small" id="hwAllStatesBtn">All</button>
 </div>
-<div class="toolbar"><input id="hardwareSearch" placeholder="Search hardware…" size="30"><input id="hardwareWhereUsedFilter" list="hardwareWhereUsedFilterList" placeholder="Filter Where Used…" size="22"><label>Units in run <input id="hardwareRunUnits" type="number" min="1" value="1" style="width:80px"></label><button class="primary" id="addHardwareBtn">+ Add Hardware</button><button id="hardwareReceiptLogBtn">Receiving Log</button><button id="hardwareOrderLogBtn">Order Log</button><button class="primary bulkOrderLaunch">+ Add Bulk Order</button><button id="hardwareRefreshBtn">Refresh</button><label><input class="pricingToggle" type="checkbox"> Hide Pricing</label></div>
+<div class="toolbar"><input id="hardwareSearch" placeholder="Search hardware…" size="30"><input id="hardwareWhereUsedFilter" list="hardwareWhereUsedFilterList" placeholder="Filter Where Used…" size="22"><label>Units in run <input id="hardwareRunUnits" type="number" min="1" value="1" style="width:80px"></label><button class="primary" id="addHardwareBtn">+ Add Hardware</button><button id="hardwareReceiptLogBtn">Receiving Log</button><button id="hardwareOrderLogBtn">Order Log</button><button id="hardwareExportBtn">Export</button><button class="primary bulkOrderLaunch">+ Add Bulk Order</button><button id="hardwareRefreshBtn">Refresh</button><label><input class="pricingToggle" type="checkbox"> Hide Pricing</label></div>
 <div class="tablewrap"><table><thead><tr><th class="hwsortable" data-sort="part_number">Part</th><th class="hwsortable" data-sort="description">Description</th><th class="hwsortable" data-sort="whereUsedName">Where Used</th><th class="hwsortable" data-sort="vendor">Primary Supplier</th><th class="hwsortable" data-sort="vendor2">Secondary Supplier</th><th>Link</th><th class="hwsortable num pricing-col" data-sort="cost">Cost</th><th class="hwsortable num pricing-col" data-sort="retail">Retail</th><th class="hwsortable num pricing-col" data-sort="markup">Markup</th><th class="hwsortable num" data-sort="on_hand">On Hand</th><th class="hwsortable num" data-sort="needed"># Needed/Unit</th><th class="hwsortable num" data-sort="remaining">Required</th><th class="hwsortable num" data-sort="on_order">On Order</th><th>Actions</th></tr></thead><tbody id="hardwareBody"></tbody></table></div>
 </section>
 
@@ -527,6 +527,7 @@ $('hwAllStatesBtn').onclick=()=>{['hwFiltGreen','hwFiltPurple','hwFiltYellow','h
 $('addHardwareBtn').onclick=()=>{openPart(null);$('fItemType').value='hardware';$('partDlgTitle').textContent='Add Hardware'};
 $('hardwareReceiptLogBtn').onclick=()=>openReceiptLog(null);$('hardwareOrderLogBtn').onclick=openOrderLog;
 $('hardwareRefreshBtn').onclick=loadAll;
+$('hardwareExportBtn').onclick=()=>exportInventoryType('hardware',true);
 
 function ssCmp(a,b,k){let av=a[k],bv=b[k];if(typeof av==='number'||typeof bv==='number')return(num(av)-num(bv))*ssSortDir;return String(av??'').localeCompare(String(bv??''))*ssSortDir}
 function shopSupplyClass(x){let k=num(x.keep_in_inventory);if(x.on_hand>=k)return'stock-green';if(x.on_hand+x.on_order>=k&&x.on_order>0)return'stock-purple';return'stock-red'}
@@ -1076,7 +1077,7 @@ $('exportPartsBtn').onclick=()=>exportDlg.showModal();
 function csvCell(v){let s=String(v??'');return /[",\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s}
 function downloadCSV(data,filename){let csv=data.map(r=>r.map(csvCell).join(',')).join('\r\n');let blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function exportInventoryType(itemType,includeInventory){
-  let unitsEl=itemType==='electrical'?'electricalRunUnits':'runUnits',unitsIn=Math.max(1,num($(unitsEl).value)||1);
+  let unitsEl=itemType==='hardware'?'hardwareRunUnits':itemType==='electrical'?'electricalRunUnits':'runUnits',unitsIn=Math.max(1,num($(unitsEl).value)||1);
   let rows=parts.filter(p=>(p.item_type||'part')===itemType).map(p=>partVM(p,unitsIn));
   let headers=['Part Number','Description','Category','Manufacturer','Manufacturer Part Number','Manufacturer Barcode','Supplier','Supplier Part Number','Product Link','Purchase Cost','Retail Price','Markup %','# Needed/Unit'];
   if(includeInventory)headers.push('On Hand','On Order','Required for Current Run','Inventory Status');
@@ -1086,7 +1087,7 @@ function exportInventoryType(itemType,includeInventory){
     if(includeInventory){let st=stockClass(x).replace('stock-','');r.push(x.on_hand,x.on_order,x.remaining,st)}
     data.push(r)
   }
-  let stem=itemType==='shop_supply'?'RIS-shop-supplies':itemType==='electrical'?'RIS-electrical':'RIS-parts';
+  let stem=itemType==='hardware'?'RIS-hardware':itemType==='shop_supply'?'RIS-shop-supplies':itemType==='electrical'?'RIS-electrical':'RIS-parts';
   downloadCSV(data,includeInventory?stem+'-with-inventory.csv':stem+'-list.csv')
 }
 function exportParts(includeInventory){exportInventoryType('part',includeInventory);exportDlg.close()}
