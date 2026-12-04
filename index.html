@@ -103,6 +103,7 @@ body.hide-pricing .pricing-col{display:none!important}
 #qcDeficiencies td:first-child{width:90px}#qcDeficiencies td:nth-child(2){width:48%}
 
 .unit-document-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.unit-document-row button,#addUnitDocumentBtn{min-height:44px;flex-shrink:0}
+@media print{.labelprint.equipment-label{justify-content:space-evenly}.equipment-asset{font:700 8pt Arial,sans-serif}.equipment-serial{width:100%;font:700 10pt Arial,sans-serif;line-height:1.1;overflow-wrap:anywhere}}
 </style>
 </head>
 <body>
@@ -187,7 +188,7 @@ body.hide-pricing .pricing-col{display:none!important}
 <div class="card"><h2>Find Unit</h2><p class="muted">Scan the unit barcode or enter its ABC asset number.</p><input id="unitScan" class="bigscan" placeholder="Scan / enter ABC asset number"><button class="primary" id="openUnitBtn">Open Unit</button><div style="margin-top:12px"><button id="createUnitBtn">+ Create New Unit</button></div></div>
 <div class="card"><h2>Selected Unit</h2><div id="unitEmpty" class="muted">No unit selected.</div>
 <div id="unitSelected" class="hidden">
-<div class="row"><div><b id="selSerial" style="font-size:22px"></b><div id="selMechRoom" class="muted"></div><div id="selUnitNotes" style="white-space:pre-wrap"></div><div id="selStatus" class="muted"></div></div><button id="editUnitBtn">Edit Unit</button><button id="addUnitDocumentBtn">Add Document</button><input id="unitDocumentFiles" class="hidden" type="file" multiple><button id="unitLabelBtn">Print Label</button><button id="unitPdfBtn">Export PDF</button></div>
+<div class="row"><div><b id="selSerial" style="font-size:22px"></b><div id="selMechRoom" class="muted"></div><div id="selEquipmentSerials" class="muted" style="white-space:pre-line"></div><div id="selUnitNotes" style="white-space:pre-wrap"></div><div id="selStatus" class="muted"></div></div><button id="editUnitBtn">Edit Unit</button><button id="addUnitDocumentBtn">Add Document</button><input id="unitDocumentFiles" class="hidden" type="file" multiple><button id="unitLabelBtn">Print Label</button><button id="unitEquipmentLabelBtn" disabled>Print Engine / Generator Label</button><button id="unitPdfBtn">Export PDF</button></div>
 <div class="row"><label>Status<select id="unitStatus"><option value="planned">Planned</option><option value="in_build">In Build</option><option value="in_testing">In Testing</option><option value="complete">Complete</option><option value="delivered">Delivered</option><option value="retired">Retired</option><option value="cancelled">Cancelled</option></select></label><button id="saveStatusBtn">Update Status</button></div>
 <div id="unitDocuments" style="margin-top:16px"><h3>Unit Documents</h3><div id="unitDocumentStatus" class="muted" role="status" aria-live="polite"></div><div id="unitDocumentList"></div></div><label>Task<select id="unitTask"><option value="install">Install Part</option><option value="assembly">Complete Assembly Task</option><option value="test">Complete Test</option></select></label>
 </div></div>
@@ -444,7 +445,7 @@ body.hide-pricing .pricing-col{display:none!important}
 <div class="row" style="justify-content:flex-end"><button onclick="exportDlg.close()">Cancel</button></div>
 </dialog>
 
-<dialog id="unitDlg"><h2 id="unitDlgTitle">Create Unit</h2><label>ABC asset number<input id="newAssetNumber" required></label><label>Mech room ID<input id="newMechRoomId"></label><label>Notes<textarea id="newUnitNotes"></textarea></label><div id="unitLegacyFields" class="hidden"><label>Model<input id="editUnitModel"></label><label>Description<textarea id="editUnitDescription"></textarea></label></div><label>Print label?<select id="newUnitPrint"><option value="yes">Yes</option><option value="no">No</option></select></label><label>Labels<input id="newUnitPrintQty" type="number" min="1" value="1"></label><div class="row" style="justify-content:flex-end"><button onclick="unitDlg.close()">Cancel</button><button class="primary" id="saveUnitBtn">Create Unit</button></div></dialog>
+<dialog id="unitDlg"><h2 id="unitDlgTitle">Create Unit</h2><label>ABC asset number<input id="newAssetNumber" required></label><label>Mech room ID<input id="newMechRoomId"></label><label>Notes<textarea id="newUnitNotes"></textarea></label><label>Engine Ser #<input id="newEngineSerial"></label><label>Generator Ser #<input id="newGeneratorSerial"></label><label>Print label?<select id="newUnitPrint"><option value="yes">Yes</option><option value="no">No</option></select></label><label>Labels<input id="newUnitPrintQty" type="number" min="1" value="1"></label><div class="row" style="justify-content:flex-end"><button onclick="unitDlg.close()">Cancel</button><button class="primary" id="saveUnitBtn">Create Unit</button></div></dialog>
 
 <dialog id="taskDefDlg"><h2>New Assembly Task</h2><label>Task Name<input id="newTaskName"></label><label>Task Code<input id="newTaskCode" placeholder="Optional — generated if blank"></label><label>Description<textarea id="newTaskDesc"></textarea></label><label>Sort Order<input id="newTaskSort" type="number" value="100"></label><div class="row" style="justify-content:flex-end"><button onclick="taskDefDlg.close()">Cancel</button><button class="primary" id="saveTaskDefBtn">Add Task</button></div></dialog>
 
@@ -1114,7 +1115,7 @@ function renderUnits(){$('unitsBody').innerHTML=units.map(u=>`<tr><td><b>${esc(u
 function statusLabel(s){return({planned:'Planned',in_build:'In Build',in_testing:'In Testing',complete:'Complete',delivered:'Delivered',retired:'Retired',cancelled:'Cancelled',draft:'Draft',submitted:'Submitted',partial:'Partially Received',received:'Received'})[s]||s}
 $('openUnitBtn').onclick=()=>{let s=$('unitScan').value.trim();let u=units.find(x=>x.serial_number===s||x.barcode_value===s);if(!u)return alert('Unit not found');selectUnit(u)};
 $('unitScan').onkeydown=e=>{if(e.key==='Enter')$('openUnitBtn').click()};
-async function selectUnit(u){currentUnit=u;$('unitEmpty').classList.add('hidden');$('unitSelected').classList.remove('hidden');$('unitWork').classList.remove('hidden');$('selSerial').textContent=u.serial_number;$('selMechRoom').textContent=u.mech_room_id?'Mech room ID: '+u.mech_room_id:'';$('selUnitNotes').textContent=u.notes||'';$('selStatus').textContent=statusLabel(u.status);$('unitStatus').value=u.status;await Promise.all([renderHistory(),loadUnitDocuments(u.id)])}
+async function selectUnit(u){currentUnit=u;$('unitEmpty').classList.add('hidden');$('unitSelected').classList.remove('hidden');$('unitWork').classList.remove('hidden');$('selSerial').textContent=u.serial_number;$('selMechRoom').textContent=u.mech_room_id?'Mech room ID: '+u.mech_room_id:'';$('selUnitNotes').textContent=u.notes||'';$('selEquipmentSerials').textContent=unitEquipmentLines(u).join('\n');$('unitEquipmentLabelBtn').disabled=!unitEquipmentLines(u).length;$('selStatus').textContent=statusLabel(u.status);$('unitStatus').value=u.status;await Promise.all([renderHistory(),loadUnitDocuments(u.id)])}
 $('saveStatusBtn').onclick=async()=>{if(!currentUnit)return;let r=await sb.rpc('ris_set_unit_status',{p_machine_id:currentUnit.id,p_status:$('unitStatus').value,p_notes:null});if(r.error)return alert(r.error.message);await loadAll();currentUnit=units.find(x=>x.id===currentUnit.id);if(currentUnit)await selectUnit(currentUnit)};
 
 function unitLabelDetail(u){return u.mech_room_id?'Mech room ID: '+u.mech_room_id:(u.model||'RIS Unit')}
@@ -1123,7 +1124,7 @@ function openUnitDialog(u=null){
  editingUnitId=u?.id||null;
  $('unitDlgTitle').textContent=u?'Edit Unit':'Create Unit';$('saveUnitBtn').textContent=u?'Save Changes':'Create Unit';
  $('newAssetNumber').value=u?.serial_number||'';$('newMechRoomId').value=u?.mech_room_id||'';$('newUnitNotes').value=u?.notes||'';
- $('unitLegacyFields').classList.toggle('hidden',!u);$('editUnitModel').value=u?.model||'';$('editUnitDescription').value=u?.description||'';
+ $('newEngineSerial').value=u?.engine_serial_number||'';$('newGeneratorSerial').value=u?.generator_serial_number||'';
  $('newUnitPrint').value=u?'no':'yes';$('newUnitPrintQty').value=1;unitDlg.showModal();$('newAssetNumber').focus();
 }
 $('createUnitBtn').onclick=()=>openUnitDialog();
@@ -1134,9 +1135,9 @@ $('saveUnitBtn').onclick=async()=>{
  const print=$('newUnitPrint').value==='yes',copies=Math.max(1,Math.floor(num($('newUnitPrintQty').value)||1));
  const button=$('saveUnitBtn');button.disabled=true;
  try{
-  const payload={serial_number:asset,barcode_value:asset,mech_room_id:$('newMechRoomId').value.trim()||null,notes:$('newUnitNotes').value.trim()||null};
+  const payload={serial_number:asset,barcode_value:asset,mech_room_id:$('newMechRoomId').value.trim()||null,notes:$('newUnitNotes').value.trim()||null,engine_serial_number:$('newEngineSerial').value.trim()||null,generator_serial_number:$('newGeneratorSerial').value.trim()||null};
   let request=sb.from('machines');
-  if(editingUnitId){payload.model=$('editUnitModel').value.trim()||null;payload.description=$('editUnitDescription').value.trim()||null;request=request.update(payload).eq('id',editingUnitId)}
+  if(editingUnitId){request=request.update(payload).eq('id',editingUnitId)}
   else{payload.status='in_build';payload.build_started_at=new Date().toISOString();request=request.insert(payload)}
   const r=await request.select().single();
   if(r.error){alert(r.error.code==='23505'?'That ABC asset number is already in use. Enter a unique asset number.':r.error.message);return}
@@ -1193,7 +1194,7 @@ $('saveHistoryBtn').onclick=async()=>{if(!editingHistory)return;let t=new Date($
 $('deleteHistoryBtn').onclick=async()=>{if(!editingHistory)return;if(!confirm('Delete this history entry? Inventory will NOT be changed.'))return;let table=editingHistory.kind==='part'?'machine_part_records':editingHistory.kind==='task'?'unit_task_records':editingHistory.kind==='test'?'qc_test_records':'unit_status_history';let r=await sb.from(table).delete().eq('id',editingHistory.id);if(r.error)return alert(r.error.message);historyDlg.close();await renderHistory()};
 
 $('unitLabelBtn').onclick=()=>currentUnit&&askPrint('UNIT',currentUnit.serial_number,unitLabelDetail(currentUnit));
-$('unitPdfBtn').onclick=()=>{if(!currentUnit)return;let doc=new jsPDF();doc.setFontSize(18);doc.text('RIS Unit History',14,18);doc.setFontSize(14);doc.text(currentUnit.serial_number,14,28);doc.setFontSize(10);doc.text('Status: '+statusLabel(currentUnit.status),14,36);let y=46;for(const text of [currentUnit.mech_room_id?'Mech room ID: '+currentUnit.mech_room_id:'',currentUnit.notes?'Notes: '+currentUnit.notes:'']){if(!text)continue;for(const line of doc.splitTextToSize(text,180)){if(y>280){doc.addPage();y=18}doc.text(line,14,y);y+=5}y+=3}for(let e of(currentUnit._history||[]).slice().reverse()){let line=`${dt(e.time)} | ${e.type} | ${e.title}${e.notes?' | '+e.notes:''}`;let lines=doc.splitTextToSize(line,180);if(y+lines.length*5>280){doc.addPage();y=18}doc.text(lines,14,y);y+=lines.length*5+3}doc.save(currentUnit.serial_number+'-history.pdf')};
+$('unitPdfBtn').onclick=()=>{if(!currentUnit)return;let doc=new jsPDF();doc.setFontSize(18);doc.text('RIS Unit History',14,18);doc.setFontSize(14);doc.text(currentUnit.serial_number,14,28);doc.setFontSize(10);doc.text('Status: '+statusLabel(currentUnit.status),14,36);let y=46;for(const text of [...unitEquipmentLines(currentUnit),currentUnit.mech_room_id?'Mech room ID: '+currentUnit.mech_room_id:'',currentUnit.notes?'Notes: '+currentUnit.notes:'']){if(!text)continue;for(const line of doc.splitTextToSize(text,180)){if(y>280){doc.addPage();y=18}doc.text(line,14,y);y+=5}y+=3}for(let e of(currentUnit._history||[]).slice().reverse()){let line=`${dt(e.time)} | ${e.type} | ${e.title}${e.notes?' | '+e.notes:''}`;let lines=doc.splitTextToSize(line,180);if(y+lines.length*5>280){doc.addPage();y=18}doc.text(lines,14,y);y+=lines.length*5+3}doc.save(currentUnit.serial_number+'-history.pdf')};
 
 function renderWiki(){let q=$('wikiSearch').value.toLowerCase(),v=wiki.filter(x=>[x.title,x.category,x.summary,x.body,...(x.keywords||[])].join(' ').toLowerCase().includes(q));$('wikiList').innerHTML=v.length?v.map(x=>`<div class="wiki-item" data-wiki="${x.id}"><b>${esc(x.title)}</b><div class="muted">${esc(x.category||'')}</div>${(x.keywords||[]).map(k=>`<span class="tag">${esc(k)}</span>`).join('')}</div>`).join(''):'<div class="muted">No matching instructions.</div>';document.querySelectorAll('[data-wiki]').forEach(b=>b.onclick=()=>openWiki(b.dataset.wiki))}
 function openWiki(id){let x=wiki.find(i=>i.id===id);$('wikiDetail').innerHTML=`<div class="row"><h2 style="margin-right:auto">${esc(x.title)}</h2><button id="editWikiNow">Edit</button></div><div class="muted">${esc(x.category||'')}</div><p>${esc(x.summary||'')}</p><div style="white-space:pre-wrap">${esc(x.body||'')}</div><p>${x.video_url?`<a target="_blank" href="${esc(x.video_url)}">Open video</a><br>`:''}${x.document_url?`<a target="_blank" href="${esc(x.document_url)}">Open PDF / document</a>`:''}</p>`;$('editWikiNow').onclick=()=>editWiki(id)}
@@ -1262,7 +1263,7 @@ function makeBrotherLabelPdf(code,desc,small=false,title=String(code)){
   doc.text(String(code),W/2,25.9,{align:'center'});
   return doc.output('datauristring').split(',')[1]
 }
-function brotherDirectPrint(code,desc,q,small=false,title=String(code)){
+function brotherDirectPrint(code,desc,q,small=false,title=String(code),pdfOverride=null){
   q=Math.max(1,Math.floor(num(q)||1));
   let stamp=Date.now();
   let safeCode=String(code||'label').replace(/[^A-Za-z0-9._-]+/g,'_');
@@ -1270,7 +1271,7 @@ function brotherDirectPrint(code,desc,q,small=false,title=String(code)){
   // Smooth Print may reuse a cached attachment when the same filename is sent repeatedly.
   // Give every print job a unique filename so the current RIS label is always loaded.
   p.set('filename',`RIS-${safeCode}-${stamp}.pdf`);
-  p.set('fileattach',makeBrotherLabelPdf(code,desc,small,title));
+  p.set('fileattach',pdfOverride||makeBrotherLabelPdf(code,desc,small,title));
   p.set('size','RollW29');
   p.set('copies',String(q));
   p.set('printMode','original');
@@ -2081,7 +2082,7 @@ function qcProgress(){if(!acbQcSchema)return;const d=qcRead(),all=Object.values(
 async function openAcbQc(record=null){
  if(!currentUnit)return;acbQcRecord=record;acbQcUnit={...currentUnit};acbQcSchema=record?.form_data?.schema||ACB_QC_SCHEMA;
  const data=record?.form_data||{},values={...(data.values||{})};acbQcSignatures={...(data.signatures||{})};
- if(!record){values['unit_and_inspection_details_0']=currentUnit.serial_number||'';values['unit_and_inspection_details_1']=currentUnit.mech_room_id||'';values['unit_and_inspection_details_4']=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());values['pex_pressure_test_record_0']='Test can be done at hose hookups from mech room to ACB pex manifold';values['pex_pressure_test_record_1']='Use air pressure';const user=await sb.auth.getUser();values['unit_and_inspection_details_5']=user.data.user?.email||'';}
+ if(!record){values['installed_equipment_0']=currentUnit.engine_serial_number||'';values['installed_equipment_2']=currentUnit.generator_serial_number||'';values['unit_and_inspection_details_0']=currentUnit.serial_number||'';values['unit_and_inspection_details_1']=currentUnit.mech_room_id||'';values['unit_and_inspection_details_4']=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());values['pex_pressure_test_record_0']='Test can be done at hose hookups from mech room to ACB pex manifold';values['pex_pressure_test_record_1']='Use air pressure';const user=await sb.auth.getUser();values['unit_and_inspection_details_5']=user.data.user?.email||'';}
  $('qcDialogTitle').textContent=acbQcSchema.title+' · v'+acbQcSchema.version;
  $('qcSavedStatus').textContent=record?`Saved ${record.result==='pending'?'draft':record.result.toUpperCase()} · ${dt(record.performed_at)}`:'New checklist — not saved';
  $('qcFormBody').innerHTML=`<p>${esc(acbQcSchema.intro)}</p>${qcGroup(acbQcSchema.header,values)}${acbQcSchema.sections.map(s=>`<details class="qc-section" open><summary>${esc(s.title)}</summary><p class="notice">${esc(s.instruction)}</p><div class="tablewrap qc-checks"><table><thead><tr><th>ID</th><th>Inspection or acceptance check</th><th>Result</th><th>Initials</th></tr></thead><tbody>${s.items.map(i=>qcChecklistRow(i,data.answers?.[i.id])).join('')}</tbody></table></div>${s.id==='H'?qcRemoteTable(data.remotes):''}${s.groups.map(g=>qcGroup(g,values)).join('')}${s.id==='P'?'<p><b>Installation release:</b> PEX test and insulation accepted before room installation.</p>'+qcSignatureBox('pex','PEX installation release inspector'):''}${s.id==='F'?`<div class="qc-fields">${ACB_QC_SIGNATURES.slice(1).map(([id,title])=>qcSignatureBox(id,title)).join('')}</div>`:''}${s.id==='F'?`<fieldset class="qc-group"><legend>Deficiencies and retest record</legend><p>Use item IDs. Include reasons for N/A and failures, corrective actions, and retest results.</p><div class="tablewrap"><table><thead><tr><th>Item ID</th><th>Defect or N/A reason and corrective action</th><th>Retest result</th><th>Initials and date</th></tr></thead><tbody id="qcDeficiencies">${(data.deficiencies?.length?data.deficiencies:[{},{},{},{}]).map(qcDeficiency).join('')}</tbody></table></div><button type="button" id="qcAddDeficiency">+ Add correction row</button></fieldset><label>Release status<select id="qcRelease"><option value="">Select…</option><option value="approved" ${data.release==='approved'?'selected':''}>Approved for release</option><option value="hold" ${data.release==='hold'?'selected':''}>Hold for correction</option></select></label><p class="muted">Enter the signer’s name above and sign the matching box. Finger signatures are saved with the checklist and PDF.</p>`:''}</details>`).join('')}<p class="muted">${esc(acbQcSchema.references)}</p>`;
@@ -2157,6 +2158,22 @@ async function downloadUnitDocument(id,button){
  const link=document.createElement('a');link.href=r.data.signedUrl;link.download=doc.file_name;link.rel='noopener';document.body.appendChild(link);link.click();link.remove();
  }catch(e){$('unitDocumentStatus').textContent='Download failed: '+e.message}finally{button.disabled=false}
 }
+
+function unitEquipmentLines(u){return [u.engine_serial_number?'Engine Ser # '+u.engine_serial_number:'',u.generator_serial_number?'Generator Ser # '+u.generator_serial_number:''].filter(Boolean)}
+function makeUnitEquipmentPdf(u){
+ const W=88.9,H=27.94,doc=new jsPDF({orientation:'landscape',unit:'mm',format:[H,W],compress:true});
+ doc.setFont('helvetica','bold');let size=10;const asset='ACB ASSET NUMBER '+u.serial_number;doc.setFontSize(size);while(doc.getTextWidth(asset)>81&&size>6){doc.setFontSize(--size)}doc.text(asset,W/2,5.5,{align:'center'});
+ const lines=unitEquipmentLines(u);lines.forEach((text,i)=>{let font=12;doc.setFontSize(font);while(doc.getTextWidth(text)>81&&font>6){font-=.5;doc.setFontSize(font)}doc.text(text,W/2,lines.length===1?17:13.5+i*8,{align:'center',maxWidth:81})});
+ return doc.output('datauristring').split(',')[1];
+}
+function printUnitEquipmentLabel(){
+ if(!currentUnit||!unitEquipmentLines(currentUnit).length)return;
+ const answer=prompt('How many engine / generator labels?','1');if(answer===null)return;const q=Math.max(1,Math.floor(num(answer)||1)),u=currentUnit;
+ if(/Android/i.test(navigator.userAgent)){brotherDirectPrint(u.serial_number,'Engine / Generator Ser #',q,false,u.serial_number,makeUnitEquipmentPdf(u));return}
+ $('printArea').innerHTML=Array.from({length:q},()=>`<div class="labelprint equipment-label"><div class="equipment-asset">ACB ASSET NUMBER ${esc(u.serial_number)}</div>${unitEquipmentLines(u).map(line=>`<div class="equipment-serial">${esc(line)}</div>`).join('')}</div>`).join('');
+ $('printArea').classList.remove('hidden');setTimeout(()=>{window.print();setTimeout(()=>$('printArea').classList.add('hidden'),500)},50);
+}
+$('unitEquipmentLabelBtn').onclick=printUnitEquipmentLabel;
 
 /* HF JS START */
 /* Pure Hose Fab calculations; inches stored as exact millionths. */
@@ -2273,5 +2290,6 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('./service-worke
 </script>
 </body>
 </html>
+
 
 
