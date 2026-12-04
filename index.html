@@ -88,6 +88,20 @@ body.hide-pricing .pricing-col{display:none!important}
 .where-used-editor{display:flex;gap:7px;align-items:end}.where-used-editor input{flex:1}.where-used-editor button{white-space:nowrap}
 @media(max-width:850px){.supplier-fields{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.supplier-fields{grid-template-columns:1fr}}
+
+#acbQcDlg{width:min(1180px,96vw);max-width:96vw;max-height:94vh;padding:0}
+.qc-top,.qc-actions{padding:14px 20px;background:#fff;position:sticky;z-index:3}
+.qc-top{top:0;border-bottom:1px solid #d5dee8}.qc-actions{bottom:0;border-top:1px solid #d5dee8}
+#qcFormBody{padding:4px 20px 24px}#qcErrors{color:#9f1d25;white-space:pre-line;margin:8px 0}
+.qc-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 16px}
+.qc-group{border:1px solid #d5dee8;border-radius:7px;margin:18px 0;padding:12px}.qc-group legend{font-weight:700;padding:0 6px}
+.qc-section{border-top:2px solid #23476a;margin:20px 0}.qc-section summary{font-size:17px;font-weight:700;padding:12px 0;cursor:pointer}
+#acbQcDlg table{min-width:650px;width:100%}#acbQcDlg .tablewrap{max-height:none}#acbQcDlg th{position:static}
+.qc-checks td:first-child{width:55px}.qc-checks td:nth-child(3){width:140px}.qc-checks td:last-child{width:95px}
+#acbQcDlg input,#acbQcDlg select,#acbQcDlg textarea{width:100%;box-sizing:border-box}#acbQcDlg textarea{min-height:65px}
+.qc-signature{border:1px solid #cbd6e2;border-radius:8px;padding:12px;margin:12px 0}.qc-signature canvas{display:block;background:#fff;border:1px dashed #69809a;border-radius:5px;width:100%;height:120px;touch-action:none;cursor:crosshair}.qc-signature button{min-height:44px}
+#qcDeficiencies td:first-child{width:90px}#qcDeficiencies td:nth-child(2){width:48%}
+
 </style>
 </head>
 <body>
@@ -439,6 +453,7 @@ body.hide-pricing .pricing-col{display:none!important}
 
 <dialog id="historyDlg"><h2>Edit Unit History Entry</h2><div id="historyType" class="muted"></div><label>Title / Name<input id="hTitle"></label><label>Quantity<input id="hQty" type="number" step=".01"></label><label>Result<select id="hResult"><option value="pass">Pass</option><option value="fail">Fail</option><option value="pending">Pending</option></select></label><label>Measured Value<input id="hValue"></label><label>Notes<textarea id="hNotes"></textarea></label><label>Date / Time<input id="hTime" type="datetime-local"></label><div class="row" style="justify-content:flex-end"><button onclick="historyDlg.close()">Cancel</button><button class="danger" id="deleteHistoryBtn">Delete Entry</button><button class="primary" id="saveHistoryBtn">Save Changes</button></div></dialog>
 
+<dialog id="acbQcDlg"><div class="qc-top"><div class="row"><h2 id="qcDialogTitle" style="margin-right:auto"></h2><button id="qcClose">Close</button></div><div id="qcSavedStatus" class="muted" role="status"></div><div id="qcProgress" role="status"></div><div id="qcErrors" role="alert"></div></div><div id="qcFormBody"></div><div class="qc-actions row"><button id="qcExport">Export PDF</button><button id="qcSaveDraft">Save Draft</button><button id="qcComplete" class="primary">Complete Test</button></div></dialog>
 <div id="printArea" class="hidden"></div>
 
 <script type="module">
@@ -1151,10 +1166,10 @@ $('newTaskBtn').onclick=()=>{$('newTaskName').value='';$('newTaskCode').value=''
 function makeCode(s,prefix){return (prefix+'_'+s.toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40)).replace(/_+$/,'')}
 $('saveTaskDefBtn').onclick=async()=>{let name=$('newTaskName').value.trim();if(!name)return alert('Task name is required');let code=$('newTaskCode').value.trim()||makeCode(name,'TASK');let r=await sb.from('assembly_task_definitions').insert({task_name:name,task_code:code,description:$('newTaskDesc').value.trim()||null,sort_order:num($('newTaskSort').value)||100,active:true});if(r.error)return alert(r.error.message);taskDefDlg.close();await loadAll();$('unitTask').value='assembly';showUnitTask()};
 
-function renderTests(){$('testSelect').innerHTML=tests.length?tests.map(t=>`<option value="${t.id}">${esc(t.test_name)}</option>`).join(''):'<option value="">No standard tests yet</option>'}
+function renderTests(){$('testSelect').innerHTML=tests.length?tests.map(t=>`<option value="${t.id}">${esc(t.test_name)}</option>`).join(''):'<option value="">No standard tests yet</option>';updateQcTestSelection()}
 $('newTestBtn').onclick=()=>{$('newTestName').value='';$('newTestCode').value='';$('newTestDesc').value='';$('newTestSort').value=100;testDefDlg.showModal()};
 $('saveTestDefBtn').onclick=async()=>{let name=$('newTestName').value.trim();if(!name)return alert('Test name is required');let code=$('newTestCode').value.trim()||makeCode(name,'TEST');let r=await sb.from('test_definitions').insert({test_name:name,test_code:code,description:$('newTestDesc').value.trim()||null,sort_order:num($('newTestSort').value)||100,active:true});if(r.error)return alert(r.error.message);testDefDlg.close();await loadAll();$('unitTask').value='test';showUnitTask();let t=tests.find(x=>x.test_code===code);if(t)$('testSelect').value=t.id};
-$('addTestBtn').onclick=async()=>{if(!currentUnit)return;let t=tests.find(x=>x.id===$('testSelect').value);if(!t)return alert('Create or select a standard test');let r=await sb.from('qc_test_records').insert({machine_id:currentUnit.id,test_definition_id:t.id,checkpoint_name:t.test_name,test_type:t.test_code,result:$('testResult').value,measured_value:$('testValue').value.trim()||null,notes:$('testNotes').value.trim()||null,performed_by:(await sb.auth.getUser()).data.user?.email||null});if(r.error)return alert(r.error.message);$('testValue').value='';$('testNotes').value='';await renderHistory()};
+$('addTestBtn').onclick=async()=>{if(!currentUnit)return;let t=tests.find(x=>x.id===$('testSelect').value);if(!t)return alert('Create or select a standard test');if(t.test_code===ACB_QC_CODE)return openAcbQc();let r=await sb.from('qc_test_records').insert({machine_id:currentUnit.id,test_definition_id:t.id,checkpoint_name:t.test_name,test_type:t.test_code,result:$('testResult').value,measured_value:$('testValue').value.trim()||null,notes:$('testNotes').value.trim()||null,performed_by:(await sb.auth.getUser()).data.user?.email||null});if(r.error)return alert(r.error.message);$('testValue').value='';$('testNotes').value='';await renderHistory()};
 
 async function renderHistory(){if(!currentUnit)return;let[a,b,c,d]=await Promise.all([
 sb.from('machine_part_records').select('*,parts(part_number,description)').eq('machine_id',currentUnit.id),
@@ -1168,11 +1183,11 @@ let ev=[];
 (c.data||[]).forEach(x=>ev.push({kind:'test',id:x.id,time:x.performed_at,type:'Test',title:`${x.checkpoint_name} — ${String(x.result||'pending').toUpperCase()}`,notes:[x.measured_value?`Reading: ${x.measured_value}`:'',x.notes||''].filter(Boolean).join(' | '),raw:x}));
 (d.data||[]).forEach(x=>ev.push({kind:'status',id:x.id,time:x.changed_at,type:'Status Change',title:`${statusLabel(x.old_status)} → ${statusLabel(x.new_status)}`,notes:x.notes||'',raw:x}));
 ev.sort((x,y)=>new Date(y.time)-new Date(x.time));
-$('timeline').innerHTML=ev.length?ev.map((x,i)=>`<div class="event"><button class="small editline" data-he="${i}">Edit</button><b>${esc(x.type)}</b><div>${esc(x.title)}</div>${x.notes?`<div class="muted">${esc(x.notes)}</div>`:''}<div class="muted">${dt(x.time)}</div></div>`).join(''):'<div class="muted">No history yet.</div>';
+$('timeline').innerHTML=ev.length?ev.map((x,i)=>`<div class="event"><button class="small editline" data-he="${i}">${x.kind==='test'&&x.raw.test_type===ACB_QC_CODE?'Open QC / Export':'Edit'}</button><b>${esc(x.type)}</b><div>${esc(x.title)}</div>${x.notes?`<div class="muted">${esc(x.notes)}</div>`:''}<div class="muted">${dt(x.time)}</div></div>`).join(''):'<div class="muted">No history yet.</div>';
 currentUnit._history=ev;document.querySelectorAll('[data-he]').forEach(b=>b.onclick=()=>openHistory(ev[num(b.dataset.he)]))}
 
 function toLocalInput(v){let d=new Date(v);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
-function openHistory(e){editingHistory=e;$('historyType').textContent=e.type;$('hTitle').value=e.kind==='task'?e.raw.task_name:e.kind==='test'?e.raw.checkpoint_name:e.title;$('hQty').value=e.kind==='part'?e.raw.quantity:'';$('hResult').value=e.kind==='test'?e.raw.result||'pending':'pending';$('hValue').value=e.kind==='test'?e.raw.measured_value||'':'';$('hNotes').value=e.raw.notes||'';$('hTime').value=toLocalInput(e.time);$('hTitle').disabled=e.kind==='part'||e.kind==='status';$('hQty').disabled=e.kind!=='part';$('hResult').disabled=e.kind!=='test';$('hValue').disabled=e.kind!=='test';historyDlg.showModal()}
+function openHistory(e){if(e.kind==='test'&&e.raw.test_type===ACB_QC_CODE&&e.raw.form_data)return openAcbQc(e.raw);editingHistory=e;$('historyType').textContent=e.type;$('hTitle').value=e.kind==='task'?e.raw.task_name:e.kind==='test'?e.raw.checkpoint_name:e.title;$('hQty').value=e.kind==='part'?e.raw.quantity:'';$('hResult').value=e.kind==='test'?e.raw.result||'pending':'pending';$('hValue').value=e.kind==='test'?e.raw.measured_value||'':'';$('hNotes').value=e.raw.notes||'';$('hTime').value=toLocalInput(e.time);$('hTitle').disabled=e.kind==='part'||e.kind==='status';$('hQty').disabled=e.kind!=='part';$('hResult').disabled=e.kind!=='test';$('hValue').disabled=e.kind!=='test';historyDlg.showModal()}
 $('saveHistoryBtn').onclick=async()=>{if(!editingHistory)return;let t=new Date($('hTime').value).toISOString(),r;if(editingHistory.kind==='part')r=await sb.from('machine_part_records').update({quantity:num($('hQty').value),notes:$('hNotes').value.trim()||null,occurred_at:t}).eq('id',editingHistory.id);else if(editingHistory.kind==='task')r=await sb.from('unit_task_records').update({task_name:$('hTitle').value.trim(),notes:$('hNotes').value.trim()||null,completed_at:t}).eq('id',editingHistory.id);else if(editingHistory.kind==='test')r=await sb.from('qc_test_records').update({checkpoint_name:$('hTitle').value.trim(),result:$('hResult').value,measured_value:$('hValue').value.trim()||null,notes:$('hNotes').value.trim()||null,performed_at:t}).eq('id',editingHistory.id);else r=await sb.from('unit_status_history').update({notes:$('hNotes').value.trim()||null,changed_at:t}).eq('id',editingHistory.id);if(r.error)return alert(r.error.message);historyDlg.close();await renderHistory()};
 $('deleteHistoryBtn').onclick=async()=>{if(!editingHistory)return;if(!confirm('Delete this history entry? Inventory will NOT be changed.'))return;let table=editingHistory.kind==='part'?'machine_part_records':editingHistory.kind==='task'?'unit_task_records':editingHistory.kind==='test'?'qc_test_records':'unit_status_history';let r=await sb.from(table).delete().eq('id',editingHistory.id);if(r.error)return alert(r.error.message);historyDlg.close();await renderHistory()};
 
@@ -1282,6 +1297,825 @@ $('saveReminderBtn').onclick=async()=>{let title=$('reminderTitle').value.trim()
 
 function renderAll(){renderParts();renderHardware();renderShopSupplies();renderElectrical();renderUnits();renderTasks();renderTests();renderWiki();renderReminders();renderMiscExpenses();if(currentUnit){currentUnit=units.find(x=>x.id===currentUnit.id);if(currentUnit)selectUnit(currentUnit)}}
 document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabbtn').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='ordersTab')loadOrderHistory()});
+const ACB_QC_SCHEMA={
+  "version": "1.1",
+  "title": "ACB mechanical room and box QC checklist",
+  "intro": "Complete one checklist for each ACB and its mechanical room. Check the installation, record test results, correct deficiencies, and obtain final sign-off before release. Mark P = Pass, F = Fail or N/A and initial each row. Explain N/A items and record failures in section 5. Use the approved drawings and installed equipment manuals for ratings and operating limits.",
+  "header": {
+    "title": "Unit and inspection details",
+    "fields": [
+      {
+        "id": "unit_and_inspection_details_0",
+        "label": "ACB asset number",
+        "required": true
+      },
+      {
+        "id": "unit_and_inspection_details_1",
+        "label": "Mechanical room ID",
+        "required": true
+      },
+      {
+        "id": "unit_and_inspection_details_2",
+        "label": "Project or PO",
+        "required": true
+      },
+      {
+        "id": "unit_and_inspection_details_3",
+        "label": "Location",
+        "required": true
+      },
+      {
+        "id": "unit_and_inspection_details_4",
+        "label": "Date",
+        "required": true
+      },
+      {
+        "id": "unit_and_inspection_details_5",
+        "label": "Inspector",
+        "required": true
+      },
+      {
+        "id": "unit_and_inspection_details_6",
+        "label": "Electrical checker",
+        "required": true
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "P",
+      "title": "1 · PEX inspection before mechanical room installation",
+      "instruction": "Required hold point: The PEX circuit must hold 5 psi for 2 hours before the mechanical room is installed. This is the project leak test requirement, not a system operating pressure or equipment pressure rating.",
+      "groups": [
+        {
+          "title": "PEX pressure test record",
+          "fields": [
+            {
+              "id": "pex_pressure_test_record_0",
+              "label": "Circuits or test boundary",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_1",
+              "label": "Test medium and procedure reference",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_2",
+              "label": "Gauge ID and verification date",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_3",
+              "label": "Start date and time",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_4",
+              "label": "Start pressure (psi)",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_5",
+              "label": "End date and time",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_6",
+              "label": "End pressure (psi)",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_7",
+              "label": "Elapsed hours",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_8",
+              "label": "Elapsed minutes",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_9",
+              "label": "Ambient start (°F)",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_10",
+              "label": "Ambient end (°F)",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_11",
+              "label": "Result (Pass / Fail)",
+              "required": true
+            },
+            {
+              "id": "pex_pressure_test_record_12",
+              "label": "Retest record reference",
+              "required": false
+            }
+          ]
+        },
+        {
+          "title": "Installation release",
+          "fields": [
+            {
+              "id": "installation_release_0",
+              "label": "Inspector signature (name)",
+              "required": true
+            },
+            {
+              "id": "installation_release_1",
+              "label": "Date and time",
+              "required": true
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "id": "P01",
+          "text": "Inspect all PEX runs and fittings for damage, kinks, loose joints, abrasion, and unsupported tubing."
+        },
+        {
+          "id": "P02",
+          "text": "Confirm tube and fitting ratings, routing, and connections match the approved build. Keep joints visible for leak inspection."
+        },
+        {
+          "id": "P03",
+          "text": "Use only air pressure as a test method. Isolate the test circuits and use a suitable, verified low-range gauge."
+        },
+        {
+          "id": "P04",
+          "text": "Hold the PEX circuit at 5 psi for 2 hours. Inspect all tubing and connections for leaks; record readings below."
+        },
+        {
+          "id": "P05",
+          "text": "No visible leaks or unexplained pressure loss. Do not add pressure to conceal a loss; repair and repeat the full test after a failure."
+        },
+        {
+          "id": "P06",
+          "text": "After inspection and a passing test, confirm all PEX tubing is covered with insulation; secure and close gaps and seams."
+        }
+      ]
+    },
+    {
+      "id": "M",
+      "title": "2 · Mechanical room and equipment inspection",
+      "instruction": "Before checks: isolate power for hands-on work. Use trained personnel for live electrical tests. Support the door mechanically before working in its travel area and keep personnel clear during cycling. Run combustion equipment with safe exhaust discharge and ventilation.",
+      "groups": [
+        {
+          "title": "Installed equipment",
+          "fields": [
+            {
+              "id": "installed_equipment_0",
+              "label": "Kubota Z602 serial",
+              "required": true
+            },
+            {
+              "id": "installed_equipment_1",
+              "label": "Generator make and model",
+              "required": true
+            },
+            {
+              "id": "installed_equipment_2",
+              "label": "Generator serial",
+              "required": true
+            },
+            {
+              "id": "installed_equipment_3",
+              "label": "Eagle power pack model",
+              "required": true
+            },
+            {
+              "id": "installed_equipment_4",
+              "label": "IOTA charger model",
+              "required": true
+            },
+            {
+              "id": "installed_equipment_5",
+              "label": "House battery type and bank voltage",
+              "required": true
+            },
+            {
+              "id": "installed_equipment_6",
+              "label": "Taco pump data plate model",
+              "required": true
+            },
+            {
+              "id": "installed_equipment_7",
+              "label": "Heater model and voltage",
+              "required": true
+            }
+          ]
+        },
+        {
+          "title": "Inspection references",
+          "fields": [
+            {
+              "id": "inspection_references_0",
+              "label": "Inspection notes or drawing references",
+              "required": false
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "id": "M01",
+          "text": "Mechanical room, engine, generator, tanks, pump, and heater mounts are secure. No shipping damage, loose hardware, or missing retainers."
+        },
+        {
+          "id": "M02",
+          "text": "Kubota Z602 oil and coolant levels are correct. Belts, guards, air intake, radiator, and overflow hoses are secure and unobstructed."
+        },
+        {
+          "id": "M03",
+          "text": "Diesel tank, pickup, filters, booster pump, and supply and return lines are secure, correctly routed, and free of leaks."
+        },
+        {
+          "id": "M04",
+          "text": "Engine exhaust joints, welds, clamps, supports, and outlet are intact. Required heat clearances are in place."
+        },
+        {
+          "id": "M05",
+          "text": "Heater exhaust joints, welds, clamps, supports, and outlet are intact. Combustion air and exhaust paths are unobstructed."
+        },
+        {
+          "id": "M06",
+          "text": "All fuel, coolant, and hydraulic hoses and clamps are secure, free from damage, and protected from heat, chafing, and pinch points."
+        },
+        {
+          "id": "M07",
+          "text": "Eagle power pack is secure. Hydraulic fluid type and level suit the approved build and service temperature; fill and vent are clean."
+        },
+        {
+          "id": "M08",
+          "text": "Both house batteries are secured and identified. Polarity, bank wiring, terminal protection, cable size, and circuit protection match the drawing."
+        },
+        {
+          "id": "M09",
+          "text": "Battery ventilation and IOTA charger airflow are clear. Charger input rating, output voltage, and charge profile suit the installed battery bank."
+        },
+        {
+          "id": "M10",
+          "text": "Wiring is supported and labeled; penetrations have protection. Electrical panels, covers, cable entries, and strain reliefs are complete."
+        },
+        {
+          "id": "M11",
+          "text": "Qualified checker verifies protective grounding, bonding, neutral arrangement, and circuit protection against the approved electrical drawing."
+        },
+        {
+          "id": "M12",
+          "text": "Shore inlet, cord, generator connection, and source selector match their ratings. Source isolation prevents backfeeding or unintended paralleling."
+        },
+        {
+          "id": "M13",
+          "text": "Taco pump orientation, flow direction, grounding, and connections match its data plate and manual. Record the actual model above."
+        },
+        {
+          "id": "M14",
+          "text": "Thermo E+ 320 heater is the specified 12 V model. Fuel, coolant, power, and control connections match its installation manual."
+        },
+        {
+          "id": "M15",
+          "text": "220 V electric water heating element rating matches the generator circuit. Controls and required high-limit protection are installed."
+        },
+        {
+          "id": "M16",
+          "text": "Room cooling fans and guards are secure. Dayton 6EDY7 sensing bulb and capillary are secure and undamaged; cooling circuit is correctly wired."
+        }
+      ]
+    },
+    {
+      "id": "T",
+      "title": "3 · Power heating and cooling function tests",
+      "instruction": "Fill and vent the coolant circuit before operating the pump or heaters. Confirm circulation before heating and keep the electric element submerged. Record actual readings and compare with the installed manuals and approved settings.",
+      "groups": [
+        {
+          "title": "Power test readings",
+          "fields": [
+            {
+              "id": "power_test_readings_0",
+              "label": "AC supply at test point — shore (V)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_1",
+              "label": "AC supply at test point — generator (V)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_2",
+              "label": "110 V outlet actual voltage — shore (V)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_3",
+              "label": "110 V outlet actual voltage — generator (V)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_4",
+              "label": "Generator frequency under test load (Hz)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_5",
+              "label": "House bank charging voltage — shore (VDC)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_6",
+              "label": "House bank charging current — shore (A)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_7",
+              "label": "House bank charging voltage — generator (VDC)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_8",
+              "label": "House bank charging current — generator (A)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_9",
+              "label": "Test load — shore",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_10",
+              "label": "Run time — shore (min)",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_11",
+              "label": "Test load — generator",
+              "required": true
+            },
+            {
+              "id": "power_test_readings_12",
+              "label": "Run time — generator (min)",
+              "required": true
+            }
+          ]
+        },
+        {
+          "title": "Heating and cooling readings",
+          "fields": [
+            {
+              "id": "heating_and_cooling_readings_0",
+              "label": "AC test points and acceptance limits",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_1",
+              "label": "Element actual voltage (V)",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_2",
+              "label": "Element current (A)",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_3",
+              "label": "Taco pump final setting",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_4",
+              "label": "Coolant supply (°F)",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_5",
+              "label": "Coolant return (°F)",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_6",
+              "label": "Heater control setting",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_7",
+              "label": "Fan setpoint (°F)",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_8",
+              "label": "Fan differential (°F)",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_9",
+              "label": "Measured fan on (°F)",
+              "required": true
+            },
+            {
+              "id": "heating_and_cooling_readings_10",
+              "label": "Measured fan off (°F)",
+              "required": true
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "id": "T01",
+          "text": "Kubota engine starts and stops correctly. Indicators and fitted protective functions pass the manufacturer-approved check; no abnormal vibration."
+        },
+        {
+          "id": "T02",
+          "text": "Inspect engine and heater exhausts during operation using an approved leak-check method. No exhaust leaks or exhaust entering the room."
+        },
+        {
+          "id": "T03",
+          "text": "Diesel booster pump supplies fuel correctly. Inspect tank, filters, pump, and all fuel connections with the equipment running; no leaks."
+        },
+        {
+          "id": "T04",
+          "text": "Taco circulation pump runs smoothly with confirmed coolant flow and no air lock, abnormal noise, or leaks. Record its final setting."
+        },
+        {
+          "id": "T05",
+          "text": "Thermo E+ 320 starts, heats, cycles, and completes its normal shutdown and cooldown. No faults; required controls pass approved checks."
+        },
+        {
+          "id": "T06",
+          "text": "Electric element heats correctly on generator power. Controls and high-limit protection pass the approved test; no dry operation."
+        },
+        {
+          "id": "T07",
+          "text": "Dayton 6EDY7 starts the cooling fans on rising temperature and stops them as temperature falls. Airflow is correct; record settings and readings."
+        },
+        {
+          "id": "T08",
+          "text": "Operate on shore power with the generator isolated. Intended loads function and measured supply values meet approved limits."
+        },
+        {
+          "id": "T09",
+          "text": "Operate on generator power with shore isolated. Test the intended load combination; voltage and frequency stay within approved limits."
+        },
+        {
+          "id": "T10",
+          "text": "Test source changeover using the approved switching sequence. Confirm isolation, correct source indication, and no unintended supply connection."
+        },
+        {
+          "id": "T11",
+          "text": "110 V output outlet operates on both power sources. Verify actual rated voltage, polarity, grounding, and specified GFCI protection."
+        },
+        {
+          "id": "T12",
+          "text": "IOTA charger operates on both power sources and charges both house batteries correctly. Record bank voltage and charging current."
+        }
+      ]
+    },
+    {
+      "id": "H",
+      "title": "4 · Hydraulics rear door and box valves",
+      "instruction": "Test both remotes independently. Keep the door travel area clear. Use the approved hydraulic duty cycle and never use hands to search for pressurized leaks. Support and isolate the door before shimming or adjustment.",
+      "groups": [
+        {
+          "title": "Door pin and valve test records",
+          "fields": [
+            {
+              "id": "door_pin_and_valve_test_records_0",
+              "label": "Ram hold procedure",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_1",
+              "label": "Ram hold duration (min)",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_2",
+              "label": "Drift or leaks",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_3",
+              "label": "Lock pin shim locations and thicknesses",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_4",
+              "label": "Door seal test method",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_5",
+              "label": "Door seal test result",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_6",
+              "label": "Valve count",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_7",
+              "label": "Valves tested",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_8",
+              "label": "Valve test method and direction",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_9",
+              "label": "Door and valve test medium",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_10",
+              "label": "Head or pressure",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_11",
+              "label": "Test duration",
+              "required": true
+            },
+            {
+              "id": "door_pin_and_valve_test_records_12",
+              "label": "Procedure or detailed test record reference",
+              "required": true
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "id": "H01",
+          "text": "Both ram sets, door and locking pins, have secure mounts, pins, bushings, and retainers. Rods and seals are undamaged."
+        },
+        {
+          "id": "H02",
+          "text": "Both hydraulic circuits move smoothly in the correct direction and test pump output pressure adjust as needed. Make sure Hoses clear all moving parts throughout full travel."
+        },
+        {
+          "id": "H03",
+          "text": "No oil leaks at the power pack, hoses, fittings, or either ram set during motion or an approved holding check."
+        },
+        {
+          "id": "H04",
+          "text": "No unintended ram movement or door or pin drift during the approved hold check. Record hold time and result below."
+        },
+        {
+          "id": "H05",
+          "text": "Door opens and closes fully without binding or interference. Hinges, rollers, stops, and alignment are correct."
+        },
+        {
+          "id": "H06",
+          "text": "Locking pins fully retract before door opening and fully engage after closure. Verify the intended sequence and fitted interlocks."
+        },
+        {
+          "id": "H07",
+          "text": "Shim locking pins as needed for proper engagement and even gasket compression. Secure shims and record locations and thicknesses."
+        },
+        {
+          "id": "H08",
+          "text": "Rear door gasket is continuous, secure, and undamaged. Door seats evenly with pins engaged; approved seal test shows no leakage."
+        },
+        {
+          "id": "H09",
+          "text": "Each butterfly valve moves fully open and closed. Handles, stops, locking devices, and position labels are correct."
+        },
+        {
+          "id": "H10",
+          "text": "Each closed butterfly valve seals in the required direction or directions under the approved test. No seat, stem, flange, or connection leaks."
+        },
+        {
+          "id": "H11",
+          "text": "All camlock caps fit correctly with sound seals and secured arms. Every cap is retained on the unit with securely attached wire."
+        },
+        {
+          "id": "H12",
+          "text": "Insulation blankets are installed and secured on every box valve. Fit allows valve operation and access; no missing blankets."
+        }
+      ]
+    },
+    {
+      "id": "F",
+      "title": "5 · Final inspection corrections and release",
+      "instruction": "Release only after every applicable item passes and required test records are complete. Record failures, corrections, retests, and all N/A reasons below.",
+      "groups": [
+        {
+          "title": "Final test readings",
+          "fields": [
+            {
+              "id": "final_test_readings_0",
+              "label": "Coolant type",
+              "required": true
+            },
+            {
+              "id": "final_test_readings_1",
+              "label": "Coolant concentration (%)",
+              "required": true
+            },
+            {
+              "id": "final_test_readings_2",
+              "label": "Freeze protection (°F)",
+              "required": true
+            },
+            {
+              "id": "final_test_readings_3",
+              "label": "Final test load",
+              "required": true
+            },
+            {
+              "id": "final_test_readings_4",
+              "label": "Final test start/end time",
+              "required": true
+            },
+            {
+              "id": "final_test_readings_5",
+              "label": "Final test run time (min)",
+              "required": true
+            },
+            {
+              "id": "final_test_readings_6",
+              "label": "Hydraulic fluid",
+              "required": true
+            },
+            {
+              "id": "final_test_readings_7",
+              "label": "Final engine hours",
+              "required": true
+            },
+            {
+              "id": "final_test_readings_8",
+              "label": "Test record reference",
+              "required": true
+            }
+          ]
+        },
+        {
+          "title": "Final sign off",
+          "fields": [
+            {
+              "id": "final_sign_off_0",
+              "label": "Mechanical inspector (name)",
+              "required": true
+            },
+            {
+              "id": "final_sign_off_1",
+              "label": "Mechanical inspector date",
+              "required": true
+            },
+            {
+              "id": "final_sign_off_2",
+              "label": "Electrical checker (name)",
+              "required": true
+            },
+            {
+              "id": "final_sign_off_3",
+              "label": "Electrical checker date",
+              "required": true
+            },
+            {
+              "id": "final_sign_off_4",
+              "label": "Final QC reviewer (name)",
+              "required": true
+            },
+            {
+              "id": "final_sign_off_5",
+              "label": "Final QC reviewer date",
+              "required": true
+            },
+            {
+              "id": "final_sign_off_6",
+              "label": "Ship to",
+              "required": true
+            },
+            {
+              "id": "final_sign_off_7",
+              "label": "Release date",
+              "required": false
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "id": "F01",
+          "text": "After room installation, repeat the operating leak inspection of all hose and PEX connections, including newly connected joints."
+        },
+        {
+          "id": "F02",
+          "text": "Run the completed unit through its intended operating modes. No leaks, unexpected trips, abnormal heat, vibration, or uncontrolled movement."
+        },
+        {
+          "id": "F03",
+          "text": "Recheck fluid levels after cooldown. Record coolant type, concentration, and freeze protection; verify suitability for the service location."
+        },
+        {
+          "id": "F04",
+          "text": "All PEX insulation, valve blankets, camlock cap wires, guards, covers, and access doors are complete and secured."
+        },
+        {
+          "id": "F05",
+          "text": "Asset IDs, decals, operating labels, source selector labels, and both remotes are present. Controls and remotes match the correct unit."
+        },
+        {
+          "id": "F06",
+          "text": "All failed items are corrected and retested. Required records, drawings, and manuals accompany the unit; shipping configuration is verified."
+        }
+      ]
+    }
+  ],
+  "references": "Use manuals for the installed models and approved project drawings. The 5 psi for 2 hours PEX test is the project requirement. Door and valve test conditions must be specified in the approved procedure. Equipment references: Taco 0034e instructions if model matches; Eagle power unit guide; IOTA charger guidance; Thermo E+ 320 product reference; Dayton 6EDY7 product reference."
+};
+// Versioned checklist responses are stored with their source schema in the unit test record.
+const ACB_QC_CODE='ACB_MECH_BOX_QC_V1_1';
+let acbQcRecord=null,acbQcUnit=null,acbQcDirty=false,acbQcSchema=null,acbQcSignatures={};
+function qcInput(field,value=''){return `<label>${esc(field.label)}${field.required?' <span class="muted">*</span>':''}<input data-qc-field="${esc(field.id)}" value="${esc(value)}"></label>`}
+const ACB_QC_SIGNATURES=[['pex','PEX installation release inspector'],['mechanical','Mechanical inspector'],['electrical','Electrical checker'],['reviewer','Final QC reviewer']];
+function qcSignatureBox(id,label){return `<div class="qc-signature"><b>${esc(label)} signature</b><p class="muted">Sign with your finger, stylus, or mouse.</p><canvas width="720" height="180" data-qc-signature="${id}" aria-label="${esc(label)} signature pad"></canvas><div class="row"><button type="button" data-qc-clear="${id}">Clear signature</button><span data-qc-signed="${id}" class="muted"></span></div></div>`}
+function qcInitSignatures(){
+ document.querySelectorAll('[data-qc-signature]').forEach(canvas=>{
+  const id=canvas.dataset.qcSignature,ctx=canvas.getContext('2d');ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#15293d';let drawing=false,moved=false;
+  const point=e=>{const rect=canvas.getBoundingClientRect();return [(e.clientX-rect.left)*canvas.width/rect.width,(e.clientY-rect.top)*canvas.height/rect.height]};
+  const mark=()=>{acbQcSignatures[id]=canvas.toDataURL('image/png');document.querySelector(`[data-qc-signed="${id}"]`).textContent='Signed';acbQcDirty=true;qcProgress()};
+  canvas.onpointerdown=e=>{if(drawing||e.button>0)return;e.preventDefault();drawing=true;moved=false;canvas.setPointerCapture(e.pointerId);const [x,y]=point(e);ctx.beginPath();ctx.moveTo(x,y)};
+  canvas.onpointermove=e=>{if(!drawing)return;e.preventDefault();const [x,y]=point(e);ctx.lineTo(x,y);ctx.stroke();moved=true};
+  canvas.onpointerup=canvas.onpointercancel=e=>{if(!drawing)return;drawing=false;if(moved)mark();if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)};
+  if(acbQcSignatures[id]){const image=new Image();image.onload=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height)};image.src=acbQcSignatures[id];document.querySelector(`[data-qc-signed="${id}"]`).textContent='Signed';}
+  document.querySelector(`[data-qc-clear="${id}"]`).onclick=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);delete acbQcSignatures[id];document.querySelector(`[data-qc-signed="${id}"]`).textContent='Not signed';acbQcDirty=true;qcProgress()};
+ });
+}
+function qcGroup(group,values={}){return `<fieldset class="qc-group"><legend>${esc(group.title)}</legend><div class="qc-fields">${group.fields.map(f=>qcInput(f,values[f.id]||'')).join('')}</div></fieldset>`}
+function qcDeficiency(row={}){return `<tr><td><input aria-label="Item ID" data-qc-def="item" value="${esc(row.item||'')}" placeholder="P01"></td><td><textarea aria-label="Defect or N/A reason and corrective action" data-qc-def="action">${esc(row.action||'')}</textarea></td><td><input aria-label="Retest result" data-qc-def="retest" value="${esc(row.retest||'')}"></td><td><input aria-label="Initials and date" data-qc-def="initials" value="${esc(row.initials||'')}"></td></tr>`}
+function qcChecklistRow(item,answer={}){return `<tr><td><b>${esc(item.id)}</b></td><td>${esc(item.text)}</td><td><select aria-label="${item.id} result" data-qc-result="${item.id}"><option value="">Select…</option>${[['pass','P — Pass'],['fail','F — Fail'],['na','N/A']].map(([v,label])=>`<option value="${v}" ${answer.result===v?'selected':''}>${label}</option>`).join('')}</select></td><td><input aria-label="${item.id} initials" data-qc-initials="${item.id}" value="${esc(answer.initials||'')}" maxlength="30"></td></tr>`}
+function qcRemoteRow(id,title,answer={}){return `<tr><td>${esc(title)}</td>${['open','close','retract','engage'].map(k=>`<td><select aria-label="${esc(title+' '+k)}" data-qc-remote="${id}:${k}"><option value="">Select…</option><option value="pass" ${answer[k]==='pass'?'selected':''}>P</option><option value="fail" ${answer[k]==='fail'?'selected':''}>F</option></select></td>`).join('')}<td><input aria-label="${esc(title)} initials" data-qc-remote="${id}:initials" value="${esc(answer.initials||'')}"></td></tr>`}
+function qcRemoteTable(values={}){return `<fieldset class="qc-group"><legend>Remote function record</legend><p>Enter P or F in every function cell. Confirm motion stops when the control is released and the second remote does not cause unintended operation.</p><div class="tablewrap"><table><thead><tr><th>Remote ID</th><th>Door open</th><th>Door close</th><th>Pins retract</th><th>Pins engage</th><th>Initials</th></tr></thead><tbody>${qcRemoteRow('rear','1 rear remote',values.rear)}${qcRemoteRow('mech','2 mech room remote',values.mech)}</tbody></table></div></fieldset>`}
+function qcRead(){
+ const values={},answers={},remotes={rear:{},mech:{}};
+ document.querySelectorAll('[data-qc-field]').forEach(e=>values[e.dataset.qcField]=e.value.trim());
+ acbQcSchema.sections.forEach(s=>s.items.forEach(i=>answers[i.id]={result:document.querySelector(`[data-qc-result="${i.id}"]`).value,initials:document.querySelector(`[data-qc-initials="${i.id}"]`).value.trim()}));
+ document.querySelectorAll('[data-qc-remote]').forEach(e=>{const [r,k]=e.dataset.qcRemote.split(':');remotes[r][k]=e.value.trim()});
+ const deficiencies=[...$('qcDeficiencies').rows].map(row=>Object.fromEntries([...row.querySelectorAll('[data-qc-def]')].map(e=>[e.dataset.qcDef,e.value.trim()]))).filter(r=>Object.values(r).some(Boolean));
+ return {version:acbQcSchema.version,schema:acbQcSchema,unit_id:acbQcUnit.id,values,answers,remotes,deficiencies,signatures:{...acbQcSignatures},release:$('qcRelease').value};
+}
+function qcProblems(data){
+ const problems=[];for(const s of data.schema.sections)for(const item of s.items){const a=data.answers[item.id]||{};if(!a.result||!a.initials)problems.push(item.id+': select a result and enter initials.');if(['na','fail'].includes(a.result)&&!data.deficiencies.some(d=>d.item.toUpperCase().split(/[^A-Z0-9]+/).includes(item.id)&&d.action&&d.initials))problems.push(item.id+': add a deficiency / N/A explanation with initials and date.');}
+ const groups=[data.schema.header,...data.schema.sections.flatMap(s=>s.groups)];for(const g of groups)for(const f of g.fields)if(f.required&&!data.values[f.id])problems.push(f.label+': enter a reading or N/A with an explanation.');
+ for(const [key,title] of [['rear','Rear remote'],['mech','Mech room remote']])if(['open','close','retract','engage','initials'].some(k=>!data.remotes[key][k]))problems.push(title+': complete all function results and initials.');
+ if(!data.release)problems.push('Choose a release status.');for(const [id,title] of ACB_QC_SIGNATURES)if(!data.signatures?.[id])problems.push(title+': sign the signature box.');
+ if(data.release==='approved'){
+  if(Object.values(data.answers).some(a=>a.result==='fail')||Object.values(data.remotes).some(r=>['open','close','retract','engage'].some(k=>r[k]==='fail')))problems.push('Release is on hold: correct and retest failed items before approving.');
+  if(data.values['pex_pressure_test_record_11'].toLowerCase()!=='pass')problems.push('PEX test must pass before release.');
+  if(!data.values['final_sign_off_7'])problems.push('Enter the release date.');
+ }
+ return problems;
+}
+function qcProgress(){if(!acbQcSchema)return;const d=qcRead(),all=Object.values(d.answers),done=all.filter(a=>a.result&&a.initials).length,failed=all.filter(a=>a.result==='fail').length;$('qcProgress').textContent=`${done} / ${all.length} checks completed · ${failed} failed${acbQcDirty?' · Unsaved changes':''}`}
+async function openAcbQc(record=null){
+ if(!currentUnit)return;acbQcRecord=record;acbQcUnit={...currentUnit};acbQcSchema=record?.form_data?.schema||ACB_QC_SCHEMA;
+ const data=record?.form_data||{},values={...(data.values||{})};acbQcSignatures={...(data.signatures||{})};
+ if(!record){values['unit_and_inspection_details_0']=currentUnit.serial_number||'';values['unit_and_inspection_details_1']=currentUnit.mech_room_id||'';values['unit_and_inspection_details_4']=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());values['pex_pressure_test_record_0']='Test can be done at hose hookups from mech room to ACB pex manifold';values['pex_pressure_test_record_1']='Use air pressure';const user=await sb.auth.getUser();values['unit_and_inspection_details_5']=user.data.user?.email||'';}
+ $('qcDialogTitle').textContent=acbQcSchema.title+' · v'+acbQcSchema.version;
+ $('qcSavedStatus').textContent=record?`Saved ${record.result==='pending'?'draft':record.result.toUpperCase()} · ${dt(record.performed_at)}`:'New checklist — not saved';
+ $('qcFormBody').innerHTML=`<p>${esc(acbQcSchema.intro)}</p>${qcGroup(acbQcSchema.header,values)}${acbQcSchema.sections.map(s=>`<details class="qc-section" open><summary>${esc(s.title)}</summary><p class="notice">${esc(s.instruction)}</p><div class="tablewrap qc-checks"><table><thead><tr><th>ID</th><th>Inspection or acceptance check</th><th>Result</th><th>Initials</th></tr></thead><tbody>${s.items.map(i=>qcChecklistRow(i,data.answers?.[i.id])).join('')}</tbody></table></div>${s.id==='H'?qcRemoteTable(data.remotes):''}${s.groups.map(g=>qcGroup(g,values)).join('')}${s.id==='P'?'<p><b>Installation release:</b> PEX test and insulation accepted before room installation.</p>'+qcSignatureBox('pex','PEX installation release inspector'):''}${s.id==='F'?`<div class="qc-fields">${ACB_QC_SIGNATURES.slice(1).map(([id,title])=>qcSignatureBox(id,title)).join('')}</div>`:''}${s.id==='F'?`<fieldset class="qc-group"><legend>Deficiencies and retest record</legend><p>Use item IDs. Include reasons for N/A and failures, corrective actions, and retest results.</p><div class="tablewrap"><table><thead><tr><th>Item ID</th><th>Defect or N/A reason and corrective action</th><th>Retest result</th><th>Initials and date</th></tr></thead><tbody id="qcDeficiencies">${(data.deficiencies?.length?data.deficiencies:[{},{},{},{}]).map(qcDeficiency).join('')}</tbody></table></div><button type="button" id="qcAddDeficiency">+ Add correction row</button></fieldset><label>Release status<select id="qcRelease"><option value="">Select…</option><option value="approved" ${data.release==='approved'?'selected':''}>Approved for release</option><option value="hold" ${data.release==='hold'?'selected':''}>Hold for correction</option></select></label><p class="muted">Enter the signer’s name above and sign the matching box. Finger signatures are saved with the checklist and PDF.</p>`:''}</details>`).join('')}<p class="muted">${esc(acbQcSchema.references)}</p>`;
+ $('qcAddDeficiency').onclick=()=>{$('qcDeficiencies').insertAdjacentHTML('beforeend',qcDeficiency());acbQcDirty=true;qcProgress()};
+ $('qcErrors').textContent='';acbQcDirty=false;qcProgress();$('acbQcDlg').showModal();qcInitSignatures();
+}
+function closeAcbQc(){if(acbQcDirty&&!confirm('Discard unsaved checklist changes?'))return;$('acbQcDlg').close()}
+$('qcFormBody').addEventListener('input',()=>{acbQcDirty=true;qcProgress()});$('qcFormBody').addEventListener('change',()=>{acbQcDirty=true;qcProgress()});
+$('acbQcDlg').addEventListener('cancel',e=>{e.preventDefault();closeAcbQc()});$('qcClose').onclick=closeAcbQc;
+async function saveAcbQc(complete=false){
+ const data=qcRead();if(complete){const problems=qcProblems(data);if(problems.length){$('qcErrors').textContent=problems.slice(0,12).join('\n')+(problems.length>12?`\n… and ${problems.length-12} more. Save Draft to continue later.`:'');$('qcErrors').scrollIntoView({block:'nearest'});return}}
+ const buttons=[$('qcSaveDraft'),$('qcComplete')];buttons.forEach(b=>b.disabled=true);
+ try{
+ const user=await sb.auth.getUser(),t=tests.find(t=>t.test_code===ACB_QC_CODE);if(!t)throw Error('Checklist test definition is missing. Refresh RIS.');
+ data.state=complete?'complete':'draft';data.saved_at=new Date().toISOString();
+ const result=complete?(data.release==='approved'?'pass':'fail'):'pending';
+ const payload={machine_id:acbQcUnit.id,test_definition_id:t.id,checkpoint_name:ACB_QC_SCHEMA.title+' v1.1',test_type:ACB_QC_CODE,result,form_data:data,notes:`QC v1.1 · ${Object.values(data.answers).filter(a=>a.result&&a.initials).length}/52 checks · ${data.release==='approved'?'Approved for release':data.release==='hold'?'Hold for correction':'Release not selected'} · ${complete?'Completed':'Draft'}`,performed_by:user.data.user?.email||null,performed_at:data.saved_at};
+ let q=sb.from('qc_test_records');q=acbQcRecord?q.update(payload).eq('id',acbQcRecord.id).eq('machine_id',acbQcUnit.id):q.insert(payload);const r=await q.select().single();if(r.error)throw r.error;
+ acbQcRecord=r.data;acbQcDirty=false;$('qcErrors').textContent='';$('qcSavedStatus').textContent=`Saved ${complete?result.toUpperCase():'draft'} · ${dt(data.saved_at)}`;qcProgress();await renderHistory();
+ }catch(e){$('qcErrors').textContent='Save failed: '+e.message}finally{buttons.forEach(b=>b.disabled=false)}
+}
+$('qcSaveDraft').onclick=()=>saveAcbQc(false);$('qcComplete').onclick=()=>saveAcbQc(true);
+function exportAcbQc(){
+ const d=qcRead(),doc=new jsPDF(),title=d.schema.title;let y=16;
+ const line=(text,size=9,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(String(text||'—'),180);for(const l of lines){if(y>279){doc.addPage();y=16}doc.text(l,15,y);y+=size*.45+1}y+=2};
+ const group=g=>{line(g.title,11,true);g.fields.forEach(f=>line(f.label+': '+(d.values[f.id]||'—')))};
+ line(title+' v'+d.version,16,true);line(acbQcDirty||!acbQcRecord||acbQcRecord.result==='pending'?'DRAFT / WORKING COPY':'Saved result: '+acbQcRecord.result.toUpperCase(),10,true);line('Exported '+new Date().toLocaleString());line(d.schema.intro);group(d.schema.header);
+ for(const s of d.schema.sections){line(s.title,13,true);line(s.instruction);for(const i of s.items){const a=d.answers[i.id]||{};line(`${i.id} | ${a.result==='na'?'N/A':(a.result||'UNANSWERED').toUpperCase()} | Initials: ${a.initials||'—'} | ${i.text}`)}if(s.id==='H'){line('Remote function record',11,true);for(const [k,t] of [['rear','1 rear remote'],['mech','2 mech room remote']]){const r=d.remotes[k];line(`${t}: Door open ${r.open||'—'}; Door close ${r.close||'—'}; Pins retract ${r.retract||'—'}; Pins engage ${r.engage||'—'}; Initials ${r.initials||'—'}`)}}s.groups.forEach(group);for(const [id,label] of (s.id==='P'?ACB_QC_SIGNATURES.slice(0,1):s.id==='F'?ACB_QC_SIGNATURES.slice(1):[])){line(label+' signature',10,true);if(d.signatures[id]){if(y+25>279){doc.addPage();y=16}doc.addImage(d.signatures[id],'PNG',15,y,90,22.5);y+=28}else line('Not signed');}if(s.id==='F'){line('Deficiencies and retest record',11,true);if(!d.deficiencies.length)line('None recorded');for(const r of d.deficiencies)line(`${r.item||'—'} | ${r.action||'—'} | Retest: ${r.retest||'—'} | Initials / date: ${r.initials||'—'}`);line('Release status: '+(d.release==='approved'?'Approved for release':d.release==='hold'?'Hold for correction':'Not selected'),11,true);}}
+ line(d.schema.references);const pages=doc.getNumberOfPages();for(let n=1;n<=pages;n++){doc.setPage(n);doc.setFontSize(8);doc.text(`ACB QC v${d.version} · ${d.values['unit_and_inspection_details_0']||acbQcUnit.serial_number} · Page ${n} of ${pages}`,15,290)}
+ const filename=(d.values['unit_and_inspection_details_0']||acbQcUnit.serial_number).replace(/[^a-z0-9_-]/gi,'_');doc.save(filename+'-ACB-QC-v1.1.pdf');
+}
+$('qcExport').onclick=exportAcbQc;
+function updateQcTestSelection(){const selected=tests.find(t=>t.id===$('testSelect').value),qc=selected?.test_code===ACB_QC_CODE;for(const id of ['testResult','testValue','testNotes'])$(id).closest('label').classList.toggle('hidden',qc);$('addTestBtn').textContent=qc?'Open QC Checklist':'Add Test'}
+$('testSelect').onchange=updateQcTestSelection;
+
 /* HF JS START */
 /* Pure Hose Fab calculations; inches stored as exact millionths. */
 const hfMath = (() => {
@@ -1397,3 +2231,4 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('./service-worke
 </script>
 </body>
 </html>
+
