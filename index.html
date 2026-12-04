@@ -1216,12 +1216,12 @@ function askPrint(kind,code,desc,small=false){
   let q=Math.max(1,num(prompt('How many labels?','1'))||1);
   printLabels(kind,code,desc,q,small)
 }
-function makeBrotherLabelPdf(code,desc,small=false){
+function makeBrotherLabelPdf(code,desc,small=false,title=String(code)){
   if(small){
     const W=27.94,H=27.94;
     let doc=new jsPDF({orientation:'portrait',unit:'mm',format:[W,H],compress:true});
     doc.setFont('helvetica','bold');doc.setFontSize(9.5);
-    doc.text(String(code),W/2,4.5,{align:'center'});
+    doc.text(title,W/2,4.5,{align:'center'});
     let d=code128Data(String(code)),usable=24.5,start=(W-usable)/2,scale=usable/d.total,barTop=6.2,barH=10.5;
     doc.setFillColor(0,0,0);
     for(let b of d.bars)doc.rect(start+b.x*scale,barTop,b.w*scale,barH,'F');
@@ -1238,7 +1238,7 @@ function makeBrotherLabelPdf(code,desc,small=false){
   doc.setFont('helvetica','bold');doc.setFontSize(nameSize);
   while(doc.getTextWidth(name)>82&&nameSize>7){nameSize-=.5;doc.setFontSize(nameSize)}
   doc.text(name,W/2,5.3,{align:'center'});
-  doc.setFontSize(12);doc.text(String(code),W/2,10.1,{align:'center'});
+  let titleSize=12;doc.setFontSize(titleSize);while(doc.getTextWidth(title)>82&&titleSize>7){titleSize-=.5;doc.setFontSize(titleSize)}doc.text(title,W/2,10.1,{align:'center'});
   let d=code128Data(String(code)),usable=77,start=(W-usable)/2,scale=usable/d.total,barTop=12.0,barH=9.0;
   doc.setFillColor(0,0,0);
   for(let b of d.bars)doc.rect(start+b.x*scale,barTop,b.w*scale,barH,'F');
@@ -1246,7 +1246,7 @@ function makeBrotherLabelPdf(code,desc,small=false){
   doc.text(String(code),W/2,25.9,{align:'center'});
   return doc.output('datauristring').split(',')[1]
 }
-function brotherDirectPrint(code,desc,q,small=false){
+function brotherDirectPrint(code,desc,q,small=false,title=String(code)){
   q=Math.max(1,Math.floor(num(q)||1));
   let stamp=Date.now();
   let safeCode=String(code||'label').replace(/[^A-Za-z0-9._-]+/g,'_');
@@ -1254,7 +1254,7 @@ function brotherDirectPrint(code,desc,q,small=false){
   // Smooth Print may reuse a cached attachment when the same filename is sent repeatedly.
   // Give every print job a unique filename so the current RIS label is always loaded.
   p.set('filename',`RIS-${safeCode}-${stamp}.pdf`);
-  p.set('fileattach',makeBrotherLabelPdf(code,desc,small));
+  p.set('fileattach',makeBrotherLabelPdf(code,desc,small,title));
   p.set('size','RollW29');
   p.set('copies',String(q));
   p.set('printMode','original');
@@ -1263,15 +1263,16 @@ function brotherDirectPrint(code,desc,q,small=false){
   p.set('jobid',`${safeCode}-${stamp}`);
   window.location.href='brotherwebprint://print?'+p.toString()
 }
-function browserPrintLabels(code,desc,q,small=false){
+function browserPrintLabels(code,desc,q,small=false,title=String(code)){
   q=Math.max(1,Math.floor(num(q)||1));
-  $('printArea').innerHTML=Array.from({length:q},()=>`<div class="labelprint"><div class="label-name">${esc(desc||'')}</div><div class="label-part">${esc(code)}</div>${code128(code)}<div class="label-code">${esc(code)}</div></div>`).join('');
+  $('printArea').innerHTML=Array.from({length:q},()=>`<div class="labelprint"><div class="label-name">${esc(desc||'')}</div><div class="label-part" style="${title!==String(code)?'font-size:10pt':''}">${esc(title)}</div>${code128(code)}<div class="label-code">${esc(code)}</div></div>`).join('');
   $('printArea').classList.remove('hidden');
   setTimeout(()=>{window.print();setTimeout(()=>$('printArea').classList.add('hidden'),500)},50)
 }
 function printLabels(kind,code,desc,q,small=false){
-  if(/Android/i.test(navigator.userAgent)) brotherDirectPrint(code,desc,q,small);
-  else browserPrintLabels(code,desc,q,small)
+  const title=kind==='UNIT'?'ACB ASSET NUMBER '+code:String(code);
+  if(/Android/i.test(navigator.userAgent)) brotherDirectPrint(code,desc,q,small,title);
+  else browserPrintLabels(code,desc,q,small,title)
 }
 
 
