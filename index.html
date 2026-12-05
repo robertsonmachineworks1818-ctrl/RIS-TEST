@@ -109,6 +109,7 @@ body.hide-pricing .pricing-col{display:none!important}
 .qc-options{position:fixed;min-width:150px;max-height:210px;overflow:auto;background:#fff;border:1px solid #90a7bd;box-shadow:0 4px 12px #0002;z-index:10;border-radius:5px}.qc-options[hidden]{display:none}.qc-options button{display:block;width:100%;text-align:left;border:0;border-radius:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}.qc-options button:hover,.qc-options button:focus{background:#e3edf6}
 #acbQcDlg .qc-fields>label{min-width:0}#acbQcDlg .qc-checks td:last-child{width:145px}.qc-final-signatures{display:flex;flex-direction:column;gap:12px}.qc-final-signatures .qc-signature{width:100%;box-sizing:border-box;margin:6px 0}.qc-final-signatures .qc-signature canvas{height:220px;width:100%}#acbQcDlg .qc-checks .tablewrap{overflow:visible}
 
+.event.qc-incomplete{background:#f0e5ff;border-left:5px solid #8b5cf6}.qc-incomplete-badge{display:inline-block;margin-left:10px;padding:3px 8px;border-radius:12px;background:#e4d1ff;color:#57249a;font-size:12px}
 </style>
 </head>
 <body>
@@ -1190,7 +1191,7 @@ let ev=[];
 (c.data||[]).forEach(x=>ev.push({kind:'test',id:x.id,time:x.performed_at,type:'Test',title:`${x.checkpoint_name} — ${String(x.result||'pending').toUpperCase()}`,notes:[x.measured_value?`Reading: ${x.measured_value}`:'',x.notes||''].filter(Boolean).join(' | '),raw:x}));
 (d.data||[]).forEach(x=>ev.push({kind:'status',id:x.id,time:x.changed_at,type:'Status Change',title:`${statusLabel(x.old_status)} → ${statusLabel(x.new_status)}`,notes:x.notes||'',raw:x}));
 ev.sort((x,y)=>new Date(y.time)-new Date(x.time));
-$('timeline').innerHTML=ev.length?ev.map((x,i)=>`<div class="event"><button class="small editline" data-he="${i}">${x.kind==='test'&&x.raw.test_type===ACB_QC_CODE?'Open QC / Export':'Edit'}</button><b>${esc(x.type)}</b><div>${esc(x.title)}</div>${x.notes?`<div class="muted">${esc(x.notes)}</div>`:''}<div class="muted">${dt(x.time)}</div></div>`).join(''):'<div class="muted">No history yet.</div>';
+$('timeline').innerHTML=ev.length?ev.map((x,i)=>`<div class="event ${qcHistoryIncomplete(x)?'qc-incomplete':''}"><button class="small editline" data-he="${i}">${x.kind==='test'&&x.raw.test_type===ACB_QC_CODE?'Open QC / Export':'Edit'}</button><b>${esc(x.type)}</b>${qcHistoryIncomplete(x)?'<span class="qc-incomplete-badge">Incomplete — editable</span>':''}<div>${esc(x.title)}</div>${x.notes?`<div class="muted">${esc(x.notes)}</div>`:''}<div class="muted">${dt(x.time)}</div></div>`).join(''):'<div class="muted">No history yet.</div>';
 currentUnit._history=ev;document.querySelectorAll('[data-he]').forEach(b=>b.onclick=()=>openHistory(ev[num(b.dataset.he)]))}
 
 function toLocalInput(v){let d=new Date(v);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
@@ -1305,7 +1306,7 @@ $('saveReminderBtn').onclick=async()=>{let title=$('reminderTitle').value.trim()
 function renderAll(){renderParts();renderHardware();renderShopSupplies();renderElectrical();renderUnits();renderTasks();renderTests();renderWiki();renderReminders();renderMiscExpenses();if(currentUnit){currentUnit=units.find(x=>x.id===currentUnit.id);if(currentUnit)selectUnit(currentUnit)}}
 document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabbtn').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));if(b.dataset.tab==='ordersTab')loadOrderHistory()});
 const ACB_QC_SCHEMA={
-  "version": "1.2",
+  "version": "1.3",
   "title": "ACB mechanical room and box QC checklist",
   "intro": "Complete one checklist for each ACB and its mechanical room. Check the installation, record test results, correct deficiencies, and obtain final sign-off before release. Mark P = Pass, F = Fail or N/A and initial each row. Explain N/A items and record failures in section 5. Use the approved drawings and installed equipment manuals for ratings and operating limits.",
   "header": {
@@ -2045,7 +2046,7 @@ const ACB_QC_CODE='ACB_MECH_BOX_QC_V1_1';
 let acbQcRecord=null,acbQcUnit=null,acbQcDirty=false,acbQcSchema=null,acbQcSignatures={};
 const QC12_INPUTS={"unit_and_inspection_details_4": {"inputType": "date"}, "final_sign_off_1": {"inputType": "date"}, "final_sign_off_3": {"inputType": "date"}, "final_sign_off_5": {"inputType": "date"}, "final_sign_off_7": {"inputType": "date"}, "pex_pressure_test_record_4": {"numeric": true, "signed": false}, "pex_pressure_test_record_6": {"numeric": true, "signed": false}, "pex_pressure_test_record_7": {"numeric": true, "signed": false}, "pex_pressure_test_record_8": {"numeric": true, "signed": false}, "pex_pressure_test_record_9": {"numeric": true, "signed": true}, "pex_pressure_test_record_10": {"numeric": true, "signed": true}, "power_test_readings_0": {"numeric": true, "signed": false}, "power_test_readings_1": {"numeric": true, "signed": false}, "power_test_readings_2": {"numeric": true, "signed": false}, "power_test_readings_3": {"numeric": true, "signed": false}, "power_test_readings_4": {"numeric": true, "signed": false}, "power_test_readings_5": {"numeric": true, "signed": false}, "power_test_readings_6": {"numeric": true, "signed": false}, "power_test_readings_7": {"numeric": true, "signed": false}, "power_test_readings_8": {"numeric": true, "signed": false}, "power_test_readings_10": {"numeric": true, "signed": false}, "power_test_readings_12": {"numeric": true, "signed": false}, "heating_and_cooling_readings_1": {"numeric": true, "signed": false}, "heating_and_cooling_readings_2": {"numeric": true, "signed": false}, "heating_and_cooling_readings_4": {"numeric": true, "signed": true}, "heating_and_cooling_readings_5": {"numeric": true, "signed": true}, "heating_and_cooling_readings_7": {"numeric": true, "signed": true}, "heating_and_cooling_readings_8": {"numeric": true, "signed": false}, "heating_and_cooling_readings_9": {"numeric": true, "signed": true}, "heating_and_cooling_readings_10": {"numeric": true, "signed": true}, "door_pin_and_valve_test_records_1": {"numeric": true, "signed": false}, "door_pin_and_valve_test_records_6": {"numeric": true, "signed": false}, "door_pin_and_valve_test_records_7": {"numeric": true, "signed": false}, "door_pin_and_valve_test_records_10": {"numeric": true, "signed": false}, "door_pin_and_valve_test_records_11": {"numeric": true, "signed": false}, "final_test_readings_1": {"numeric": true, "signed": false}, "final_test_readings_2": {"numeric": true, "signed": true}, "final_test_readings_5": {"numeric": true, "signed": false}, "final_test_readings_7": {"numeric": true, "signed": false}};
 const QC12_SPLITS={"pex_pressure_test_record_3": [{"id": "pex_pressure_test_record_3_date", "label": "Start date", "inputType": "date"}, {"id": "pex_pressure_test_record_3_time", "label": "Start time", "inputType": "time"}], "pex_pressure_test_record_5": [{"id": "pex_pressure_test_record_5_date", "label": "End date", "inputType": "date"}, {"id": "pex_pressure_test_record_5_time", "label": "End time", "inputType": "time"}], "installation_release_1": [{"id": "installation_release_1_date", "label": "Installation release date", "inputType": "date"}, {"id": "installation_release_1_time", "label": "Installation release time", "inputType": "time"}], "pex_pressure_test_record_2": [{"id": "pex_pressure_test_record_2_gauge", "label": "Gauge ID", "inputType": "text"}, {"id": "pex_pressure_test_record_2_date", "label": "Gauge verification date", "inputType": "date"}], "final_test_readings_4": [{"id": "final_test_readings_4_date", "label": "Final test start date", "inputType": "date"}, {"id": "final_test_readings_4_time", "label": "Final test start time", "inputType": "time"}, {"id": "final_test_readings_4_end_date", "label": "Final test end date", "inputType": "date"}, {"id": "final_test_readings_4_end_time", "label": "Final test end time", "inputType": "time"}]};
-let qcSuggestions={},qcPreservedValues={},qcSuggestionRequest=0;
+let qcSuggestions={},qcPreservedValues={},qcLegacyValues={},qcSuggestionRequest=0;
 function qcAddSuggestion(key,value){const text=String(value??'').trim();if(!text)return;const list=qcSuggestions[key]||(qcSuggestions[key]=[]);if(!list.some(v=>v.toLowerCase()===text.toLowerCase()))list.push(text);}
 async function qcLoadSuggestions(){
  const request=++qcSuggestionRequest;
@@ -2061,7 +2062,11 @@ function qcEntry(key,attrs,value='',options={}){
  const input=textarea?`<textarea ${attrs} data-qc-suggest="${esc(key)}" autocomplete="off">${esc(value)}</textarea>`:`<input ${attrs} type="${picker?type:'text'}" ${options.numeric?'inputmode="decimal"':''} ${picker?'':`data-qc-suggest="${esc(key)}" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"`} value="${esc(value)}">`;
  return `<div class="qc-entry">${input}${picker?'':`<div class="qc-entry-buttons">${signed?'<button type="button" data-qc-minus aria-label="Toggle negative value">±</button>':''}${options.numeric?'<button type="button" data-qc-keyboard aria-label="Switch number or text keyboard">ABC</button>':''}<button type="button" data-qc-show aria-label="Show saved values">▾</button></div><div class="qc-options" role="listbox" hidden></div>`}</div>`;
 }
-function qcInput(field,value=''){return `<label>${esc(field.label)}${field.required?' <span class="muted">*</span>':''}${qcEntry('values.'+field.id,`data-qc-field="${esc(field.id)}"`,value,{type:field.inputType,numeric:field.numeric,signed:field.signed})}</label>`}
+function qcInput(field,value=''){
+ const control=field.inputType==='passfail'?`<select data-qc-field="${esc(field.id)}"><option value="">Select…</option><option value="pass" ${value==='pass'?'selected':''}>Pass</option><option value="fail" ${value==='fail'?'selected':''}>Fail</option></select>`:qcEntry('values.'+field.id,`data-qc-field="${esc(field.id)}"`,value,{type:field.inputType,numeric:field.numeric,signed:field.signed});
+ return `<label>${esc(field.label)}${field.required?' <span class="muted">*</span>':''}${control}</label>`;
+}
+
 function qcCloseSuggestions(){document.querySelectorAll('#qcFormBody .qc-options').forEach(e=>e.hidden=true);document.querySelectorAll('#qcFormBody [data-qc-suggest]').forEach(e=>e.setAttribute('aria-expanded','false'))}
 function qcShowSuggestions(input,all=true){
  qcCloseSuggestions();const box=input.closest('.qc-entry').querySelector('.qc-options'),key=input.dataset.qcSuggest;if(!box||!key)return;
@@ -2087,7 +2092,7 @@ function qcDateTimeParts(value){
  if(!m)return {legacy:text};let h=Number(m[2]);if(m[4])h=h%12+(m[4].toUpperCase()==='PM'?12:0);if(h>23||Number(m[3])>59)return {legacy:text};return {date:m[1],time:String(h).padStart(2,'0')+':'+m[3]};
 }
 function qcUpgradeForm(data){
- const schema=JSON.parse(JSON.stringify(data.schema||ACB_QC_SCHEMA)),values={...(data.values||{})};
+ const schema=JSON.parse(JSON.stringify(data.schema||ACB_QC_SCHEMA)),values={...(data.values||{})},legacyValues={...(data.legacy_values||{})};
  // The split fields keep the original value in JSON for audit and do not overwrite signatures.
  for(const group of [schema.header,...schema.sections.flatMap(s=>s.groups)]){
   group.fields=group.fields.flatMap(field=>{
@@ -2098,7 +2103,14 @@ function qcUpgradeForm(data){
    return out;
   });
  }
- schema.version='1.2';return {schema,values};
+ for(const group of [schema.header,...schema.sections.flatMap(s=>s.groups)]){
+  group.fields=group.fields.filter(field=>!['power_test_readings_9','power_test_readings_11','final_test_readings_3'].includes(field.id)).map(field=>{
+   if(!['power_test_readings_6','power_test_readings_8'].includes(field.id))return field;
+   const raw=String(values[field.id]||'');if(raw&&!['pass','fail'].includes(raw.toLowerCase())){legacyValues[field.id]=raw;values[field.id]='';}else if(raw)values[field.id]=raw.toLowerCase();
+   return {...field,label:'Confirm charge current when charger is turned on — '+(field.id==='power_test_readings_6'?'shore power':'generator power'),inputType:'passfail',numeric:false,signed:false};
+  });
+ }
+ schema.version='1.3';return {schema,values,legacyValues};
 }
 
 $('acbQcDlg').addEventListener('scroll',e=>{if(!e.target.closest?.('.qc-options'))qcCloseSuggestions()},true);window.addEventListener('resize',qcCloseSuggestions);
@@ -2129,7 +2141,7 @@ function qcRead(){
  acbQcSchema.sections.forEach(s=>s.items.forEach(i=>answers[i.id]={result:document.querySelector(`[data-qc-result="${i.id}"]`).value,initials:document.querySelector(`[data-qc-initials="${i.id}"]`).value.trim()}));
  document.querySelectorAll('[data-qc-remote]').forEach(e=>{const [r,k]=e.dataset.qcRemote.split(':');remotes[r][k]=e.value.trim()});
  const deficiencies=[...$('qcDeficiencies').rows].map(row=>Object.fromEntries([...row.querySelectorAll('[data-qc-def]')].map(e=>[e.dataset.qcDef,e.value.trim()]))).filter(r=>Object.values(r).some(Boolean));
- return {version:acbQcSchema.version,schema:acbQcSchema,unit_id:acbQcUnit.id,values,answers,remotes,deficiencies,signatures:{...acbQcSignatures},release:$('qcRelease').value};
+ return {version:acbQcSchema.version,schema:acbQcSchema,legacy_values:{...qcLegacyValues},unit_id:acbQcUnit.id,values,answers,remotes,deficiencies,signatures:{...acbQcSignatures},release:$('qcRelease').value};
 }
 function qcProblems(data){
  const problems=[];for(const s of data.schema.sections)for(const item of s.items){const a=data.answers[item.id]||{};if(!a.result||!a.initials)problems.push(item.id+': select a result and enter initials.');if(['na','fail'].includes(a.result)&&!data.deficiencies.some(d=>d.item.toUpperCase().split(/[^A-Z0-9]+/).includes(item.id)&&d.action&&d.initials&&d.date))problems.push(item.id+': add a deficiency / N/A explanation with initials and date.');}
@@ -2138,7 +2150,7 @@ function qcProblems(data){
  if(!data.release)problems.push('Choose a release status.');for(const [id,title] of ACB_QC_SIGNATURES)if(!data.signatures?.[id])problems.push(title+': sign the signature box.');
  if(data.release==='approved'){
   if(Object.values(data.answers).some(a=>a.result==='fail')||Object.values(data.remotes).some(r=>['open','close','retract','engage'].some(k=>r[k]==='fail')))problems.push('Release is on hold: correct and retest failed items before approving.');
-  if(data.values['pex_pressure_test_record_11'].toLowerCase()!=='pass')problems.push('PEX test must pass before release.');
+  if(String(data.values['pex_pressure_test_record_11']||'').toLowerCase()!=='pass')problems.push('PEX test must pass before release.');
   if(!data.values['final_sign_off_7'])problems.push('Enter the release date.');
  }
  return problems;
@@ -2146,10 +2158,10 @@ function qcProblems(data){
 function qcProgress(){if(!acbQcSchema)return;const d=qcRead(),all=Object.values(d.answers),done=all.filter(a=>a.result&&a.initials).length,failed=all.filter(a=>a.result==='fail').length;$('qcProgress').textContent=`${done} / ${all.length} checks completed · ${failed} failed${acbQcDirty?' · Unsaved changes':''}`}
 async function openAcbQc(record=null){
  if(!currentUnit)return;acbQcRecord=record;acbQcUnit={...currentUnit};const upgraded=qcUpgradeForm(record?.form_data||{schema:ACB_QC_SCHEMA});acbQcSchema=upgraded.schema;
- const data=record?.form_data||{},values={...upgraded.values};qcPreservedValues={...values};acbQcSignatures={...(data.signatures||{})};
+ const data=record?.form_data||{},values={...upgraded.values};qcPreservedValues={...values};qcLegacyValues={...upgraded.legacyValues};acbQcSignatures={...(data.signatures||{})};
  if(!record){values['installed_equipment_0']=currentUnit.engine_serial_number||'';values['installed_equipment_2']=currentUnit.generator_serial_number||'';values['unit_and_inspection_details_0']=currentUnit.serial_number||'';values['unit_and_inspection_details_1']=currentUnit.mech_room_id||'';values['unit_and_inspection_details_4']=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());values['pex_pressure_test_record_0']='Test can be done at hose hookups from mech room to ACB pex manifold';values['pex_pressure_test_record_1']='Use air pressure';const user=await sb.auth.getUser();values['unit_and_inspection_details_5']=user.data.user?.email||'';}
  $('qcDialogTitle').textContent=acbQcSchema.title+' · v'+acbQcSchema.version;
- $('qcSavedStatus').textContent=record?`Saved ${record.result==='pending'?'draft':record.result.toUpperCase()} · ${dt(record.performed_at)}`:'New checklist — not saved';
+ $('qcSavedStatus').textContent=record?`Saved ${record.result==='pending'?(record.form_data?.state==='complete'?'incomplete test':'draft'):record.result.toUpperCase()} · ${dt(record.performed_at)}`:'New checklist — not saved';
  $('qcFormBody').innerHTML=`<p>${esc(acbQcSchema.intro)}</p>${qcGroup(acbQcSchema.header,values)}${acbQcSchema.sections.map(s=>`<details class="qc-section" open><summary>${esc(s.title)}</summary><p class="notice">${esc(s.instruction)}</p><div class="tablewrap qc-checks"><table><thead><tr><th>ID</th><th>Inspection or acceptance check</th><th>Result</th><th>Initials</th></tr></thead><tbody>${s.items.map(i=>qcChecklistRow(i,data.answers?.[i.id])).join('')}</tbody></table></div>${s.id==='H'?qcRemoteTable(data.remotes):''}${s.groups.map(g=>qcGroup(g,values)).join('')}${s.id==='P'?'<p><b>Installation release:</b> PEX test and insulation accepted before room installation.</p>'+qcSignatureBox('pex','PEX installation release inspector'):''}${s.id==='F'?`<div class="qc-final-signatures">${ACB_QC_SIGNATURES.slice(1).map(([id,title])=>qcSignatureBox(id,title)).join('')}</div>`:''}${s.id==='F'?`<fieldset class="qc-group"><legend>Deficiencies and retest record</legend><p>Use item IDs. Include reasons for N/A and failures, corrective actions, and retest results.</p><div class="tablewrap"><table><thead><tr><th>Item ID</th><th>Defect or N/A reason and corrective action</th><th>Retest result</th><th>Initials and date</th></tr></thead><tbody id="qcDeficiencies">${(data.deficiencies?.length?data.deficiencies:[{},{},{},{}]).map(qcDeficiency).join('')}</tbody></table></div><button type="button" id="qcAddDeficiency">+ Add correction row</button></fieldset><label>Release status<select id="qcRelease"><option value="">Select…</option><option value="approved" ${data.release==='approved'?'selected':''}>Approved for release</option><option value="hold" ${data.release==='hold'?'selected':''}>Hold for correction</option></select></label><p class="muted">Enter the signer’s name above and sign the matching box. Finger signatures are saved with the checklist and PDF.</p>`:''}</details>`).join('')}<p class="muted">${esc(acbQcSchema.references)}</p>`;
  $('qcAddDeficiency').onclick=()=>{$('qcDeficiencies').insertAdjacentHTML('beforeend',qcDeficiency());acbQcDirty=true;qcProgress()};
  $('qcErrors').textContent='';acbQcDirty=false;qcProgress();$('acbQcDlg').showModal();qcInitSignatures();qcLoadSuggestions();
@@ -2157,25 +2169,37 @@ async function openAcbQc(record=null){
 function closeAcbQc(){if(acbQcDirty&&!confirm('Discard unsaved checklist changes?'))return;$('acbQcDlg').close()}
 $('qcFormBody').addEventListener('input',()=>{acbQcDirty=true;qcProgress()});$('qcFormBody').addEventListener('change',()=>{acbQcDirty=true;qcProgress()});
 $('acbQcDlg').addEventListener('cancel',e=>{e.preventDefault();closeAcbQc()});$('qcClose').onclick=closeAcbQc;
+function qcAssessment(data){
+ const missing=qcProblems(data),failed=Object.values(data.answers).some(a=>a.result==='fail')||Object.values(data.remotes).some(r=>['open','close','retract','engage'].some(k=>r[k]==='fail'))||['power_test_readings_6','power_test_readings_8'].some(k=>data.values[k]==='fail')||data.release==='hold';
+ return {incomplete:missing.length>0,missing_count:missing.length,failed};
+}
+function qcHistoryIncomplete(event){return event.kind==='test'&&event.raw.test_type===ACB_QC_CODE&&(event.raw.form_data?.incomplete===true||event.raw.result==='pending')}
 async function saveAcbQc(complete=false){
- const data=qcRead();if(complete){const problems=qcProblems(data);if(problems.length){$('qcErrors').textContent=problems.slice(0,12).join('\n')+(problems.length>12?`\n… and ${problems.length-12} more. Save Draft to continue later.`:'');$('qcErrors').scrollIntoView({block:'nearest'});return}}
- const buttons=[$('qcSaveDraft'),$('qcComplete')];buttons.forEach(b=>b.disabled=true);
+ const buttons=[$('qcSaveDraft'),$('qcComplete')];buttons.forEach(b=>b.disabled=true);let saved=false;
  try{
- const user=await sb.auth.getUser(),t=tests.find(t=>t.test_code===ACB_QC_CODE);if(!t)throw Error('Checklist test definition is missing. Refresh RIS.');
- data.state=complete?'complete':'draft';data.saved_at=new Date().toISOString();
- const result=complete?(data.release==='approved'?'pass':'fail'):'pending';
- const payload={machine_id:acbQcUnit.id,test_definition_id:t.id,checkpoint_name:ACB_QC_SCHEMA.title+' v'+data.version,test_type:ACB_QC_CODE,result,form_data:data,notes:`QC v${data.version} · ${Object.values(data.answers).filter(a=>a.result&&a.initials).length}/52 checks · ${data.release==='approved'?'Approved for release':data.release==='hold'?'Hold for correction':'Release not selected'} · ${complete?'Completed':'Draft'}`,performed_by:user.data.user?.email||null,performed_at:data.saved_at};
- let q=sb.from('qc_test_records');q=acbQcRecord?q.update(payload).eq('id',acbQcRecord.id).eq('machine_id',acbQcUnit.id):q.insert(payload);const r=await q.select().single();if(r.error)throw r.error;
- acbQcRecord=r.data;qcRememberSaved(data);acbQcDirty=false;$('qcErrors').textContent='';$('qcSavedStatus').textContent=`Saved ${complete?result.toUpperCase():'draft'} · ${dt(data.saved_at)}`;qcProgress();await renderHistory();
+  const data=qcRead(),assessment=qcAssessment(data),user=await sb.auth.getUser(),t=tests.find(t=>t.test_code===ACB_QC_CODE);if(!t)throw Error('Checklist test definition is missing. Refresh RIS.');
+  data.state=complete?'complete':'draft';data.incomplete=assessment.incomplete;data.missing_count=assessment.missing_count;data.saved_at=new Date().toISOString();
+  const result=!complete||assessment.incomplete?'pending':assessment.failed?'fail':'pass';
+  const summary=!complete?'Draft':assessment.incomplete?'Marked complete — incomplete fields remain':result==='fail'?'Completed — failed / on hold':'Completed';
+  const payload={machine_id:acbQcUnit.id,test_definition_id:t.id,checkpoint_name:ACB_QC_SCHEMA.title+' v'+data.version,test_type:ACB_QC_CODE,result,form_data:data,notes:`QC v${data.version} · ${Object.values(data.answers).filter(a=>a.result&&a.initials).length}/52 checks · ${data.release==='approved'?'Approved for release':data.release==='hold'?'Hold for correction':'Release not selected'} · ${summary}`,performed_by:user.data.user?.email||null,performed_at:data.saved_at};
+  let q=sb.from('qc_test_records');q=acbQcRecord?q.update(payload).eq('id',acbQcRecord.id).eq('machine_id',acbQcUnit.id):q.insert(payload);const r=await q.select().single();if(r.error)throw r.error;
+  acbQcRecord=r.data;qcRememberSaved(data);acbQcDirty=false;saved=true;$('qcErrors').textContent='';$('acbQcDlg').close();
  }catch(e){$('qcErrors').textContent='Save failed: '+e.message}finally{buttons.forEach(b=>b.disabled=false)}
+ if(saved){try{await renderHistory()}catch(e){alert('The test was saved, but unit history could not refresh. Refresh RIS to see it.')}}
 }
 $('qcSaveDraft').onclick=()=>saveAcbQc(false);$('qcComplete').onclick=()=>saveAcbQc(true);
 function exportAcbQc(){
  const d=qcRead(),doc=new jsPDF(),title=d.schema.title;let y=16;
  const line=(text,size=9,bold=false)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);const lines=doc.splitTextToSize(String(text||'—'),180);for(const l of lines){if(y>279){doc.addPage();y=16}doc.text(l,15,y);y+=size*.45+1}y+=2};
+ const testBlock=text=>{
+  doc.setFont('helvetica','normal');let font=9;doc.setFontSize(font);let lines=doc.splitTextToSize(String(text),180),step=font*.45+1;
+  while(lines.length*step>260&&font>5){font-=.5;doc.setFontSize(font);lines=doc.splitTextToSize(String(text),180);step=font*.45+1;}
+  if(y+lines.length*step+2>279){doc.addPage();y=16}
+  for(const textLine of lines){doc.text(textLine,15,y);y+=step}y+=2;
+ };
  const group=g=>{line(g.title,11,true);g.fields.forEach(f=>line(f.label+': '+(d.values[f.id]||'—')))};
- line(title+' v'+d.version,16,true);line(acbQcDirty||!acbQcRecord||acbQcRecord.result==='pending'?'DRAFT / WORKING COPY':'Saved result: '+acbQcRecord.result.toUpperCase(),10,true);line('Exported '+new Date().toLocaleString());line(d.schema.intro);group(d.schema.header);
- for(const s of d.schema.sections){line(s.title,13,true);line(s.instruction);for(const i of s.items){const a=d.answers[i.id]||{};line(`${i.id} | ${a.result==='na'?'N/A':(a.result||'UNANSWERED').toUpperCase()} | Initials: ${a.initials||'—'} | ${i.text}`)}if(s.id==='H'){line('Remote function record',11,true);for(const [k,t] of [['rear','1 rear remote'],['mech','2 mech room remote']]){const r=d.remotes[k];line(`${t}: Door open ${r.open||'—'}; Door close ${r.close||'—'}; Pins retract ${r.retract||'—'}; Pins engage ${r.engage||'—'}; Initials ${r.initials||'—'}`)}}s.groups.forEach(group);for(const [id,label] of (s.id==='P'?ACB_QC_SIGNATURES.slice(0,1):s.id==='F'?ACB_QC_SIGNATURES.slice(1):[])){line(label+' signature',10,true);if(d.signatures[id]){const props=doc.getImageProperties(d.signatures[id]),height=90*props.height/props.width;if(y+height>279){doc.addPage();y=16}doc.addImage(d.signatures[id],'PNG',15,y,90,height);y+=height+5}else line('Not signed');}if(s.id==='F'){line('Deficiencies and retest record',11,true);if(!d.deficiencies.length)line('None recorded');for(const r of d.deficiencies)line(`${r.item||'—'} | ${r.action||'—'} | Retest: ${r.retest||'—'} | Initials / date: ${r.initials||'—'} ${r.date||''}`);line('Release status: '+(d.release==='approved'?'Approved for release':d.release==='hold'?'Hold for correction':'Not selected'),11,true);}}
+ line(title+' v'+d.version,16,true);line(acbQcDirty||!acbQcRecord?'UNSAVED WORKING COPY':acbQcRecord.result==='pending'?(acbQcRecord.form_data?.state==='complete'?'INCOMPLETE / PARTIAL TEST':'DRAFT'):'Saved result: '+acbQcRecord.result.toUpperCase(),10,true);line('Exported '+new Date().toLocaleString());line(d.schema.intro);group(d.schema.header);
+ for(const s of d.schema.sections){line(s.title,13,true);line(s.instruction);for(const i of s.items){const a=d.answers[i.id]||{};testBlock(`${i.id} | ${i.text} | Result: ${a.result==='na'?'N/A':(a.result||'UNANSWERED').toUpperCase()} | Initials: ${a.initials||'—'}`)}if(s.id==='H'){line('Remote function record',11,true);for(const [k,t] of [['rear','1 rear remote'],['mech','2 mech room remote']]){const r=d.remotes[k];line(`${t}: Door open ${r.open||'—'}; Door close ${r.close||'—'}; Pins retract ${r.retract||'—'}; Pins engage ${r.engage||'—'}; Initials ${r.initials||'—'}`)}}s.groups.forEach(group);for(const [id,label] of (s.id==='P'?ACB_QC_SIGNATURES.slice(0,1):s.id==='F'?ACB_QC_SIGNATURES.slice(1):[])){line(label+' signature',10,true);if(d.signatures[id]){const props=doc.getImageProperties(d.signatures[id]),height=90*props.height/props.width;if(y+height>279){doc.addPage();y=16}doc.addImage(d.signatures[id],'PNG',15,y,90,height);y+=height+5}else line('Not signed');}if(s.id==='F'){line('Deficiencies and retest record',11,true);if(!d.deficiencies.length)line('None recorded');for(const r of d.deficiencies)line(`${r.item||'—'} | ${r.action||'—'} | Retest: ${r.retest||'—'} | Initials / date: ${r.initials||'—'} ${r.date||''}`);line('Release status: '+(d.release==='approved'?'Approved for release':d.release==='hold'?'Hold for correction':'Not selected'),11,true);}}
  line(d.schema.references);const pages=doc.getNumberOfPages();for(let n=1;n<=pages;n++){doc.setPage(n);doc.setFontSize(8);doc.text(`ACB QC v${d.version} · ${d.values['unit_and_inspection_details_0']||acbQcUnit.serial_number} · Page ${n} of ${pages}`,15,290)}
  const filename=(d.values['unit_and_inspection_details_0']||acbQcUnit.serial_number).replace(/[^a-z0-9_-]/gi,'_');doc.save(filename+'-ACB-QC-v'+d.version+'.pdf');
 }
@@ -2355,6 +2379,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('./service-worke
 </script>
 </body>
 </html>
+
 
 
 
